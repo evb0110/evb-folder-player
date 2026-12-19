@@ -4,6 +4,10 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <application>
+    <service android:name="com.evb.folderaudio.UpdateService" android:exported="false" android:foregroundServiceType="dataSync" />
+    <provider android:name="com.evb.folderaudio.UpdateProvider" android:authorities="${applicationId}.updates" android:exported="false" android:grantUriPermissions="true">
+      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/folder_player_updates" />
+    </provider>
     <service android:name="com.evb.folderaudio.PlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback">
       <intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter>
     </service>

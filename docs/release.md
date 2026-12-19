@@ -38,6 +38,8 @@ Public APKs are F-Droid Linux builds signed separately on the Mac. `scripts/buil
    gh release create "v$VERSION" --repo evb0110/evb-folder-player --title "EVB Folder Player $VERSION" --notes-file .devkit/release-notes.md --verify-tag "$RELEASE_DIR/EVB-Folder-Player-$VERSION-arm64-v8a.apk" "$RELEASE_DIR/EVB-Folder-Player-$VERSION-armeabi-v7a.apk" "$RELEASE_DIR/SHA256SUMS"
    ```
 
+   Verify that the public GitHub `releases/latest` redirect names the published tag, the `SHA256SUMS` file matches both APKs and their HTTPS HEAD responses report the correct lengths. The in-app updater uses this metadata. Keep both branded asset names and stable three-part version tags. Check the updater from a signed older build with Settings → App updates, including an installation over saved playback progress.
+
 6. Point the repository recipe at the published tag. Copy the verification run's `normalized-recipe.yml`, review the diff, commit and publish. It contains the full selected commit hash and public `Repo` and `Binaries`, after `fdroid rewritemeta`. This later commit is outside the tag, so the tag never contains its own hash.
 
    ```sh
@@ -61,7 +63,7 @@ cmp "$RELEASE_DIR/EVB-Folder-Player-$VERSION-arm64-v8a.apk" "$RELEASE_DIR/binari
 (cd "$RELEASE_DIR" && shasum -a 256 -c SHA256SUMS)
 ```
 
-Signing uses the selected commit's package, version and label; without the optional third argument it uses the checkout's `app.json`. `ANDROID_HOME`, `FOLDER_PLAYER_JAVA_HOME` and `FOLDER_PLAYER_BUILD_TOOLS` override Mac SDK/JDK defaults. Build-tools 36.0.0 is the default. Signing preserves Linux APK alignment, uses password environment references, verifies package/version/label/ABI and no INTERNET permission, and writes certificate receipts and `SHA256SUMS`. It uses deterministic v2 signatures matching published APKs. The certificate SHA-256 must be `beac197d53b5f35d548f8e3b4050a306b30d233cd235830e2d92b1f62183feec`.
+Signing uses the selected commit's package, version and label; without the optional third argument it uses the checkout's `app.json`. `ANDROID_HOME`, `FOLDER_PLAYER_JAVA_HOME` and `FOLDER_PLAYER_BUILD_TOOLS` override Mac SDK/JDK defaults. Build-tools 36.0.0 is the default. Signing preserves Linux APK alignment, uses password environment references, verifies package/version/label/ABI and the expected permission set (update permissions from versionCode 12, no microphone), and writes certificate receipts and `SHA256SUMS`. It uses deterministic v2 signatures matching published APKs. The certificate SHA-256 must be `beac197d53b5f35d548f8e3b4050a306b30d233cd235830e2d92b1f62183feec`.
 
 For Binaries verification, the signed APK is served over HTTPS on loopback inside the fresh container. Only the private recipe's `Binaries` changes. A temporary TLS identity and process-local CA bundle allow F-Droid's HTTPS downloader to preflight the exact reference bytes. No F-Droid code is modified. F-Droid rebuilds, copies the upstream signature onto its APK and verifies it against the allowed signer. Require the successful comparison and signer log entries as well as the byte comparisons above. Do not zipalign, recompress or modify an APK after signing.
 

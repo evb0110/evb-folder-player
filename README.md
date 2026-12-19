@@ -27,7 +27,13 @@ F-Droid: [com.evb.folderplayer](https://f-droid.org/packages/com.evb.folderplaye
 
 [Obtainium](https://github.com/ImranR98/Obtainium) can check for updates from the GitHub Releases URL above. Select the APK for your phone's architecture. Install updates over the existing app to keep your library and listening history.
 
-Read the [privacy policy](PRIVACY.md). EVB Folder Player has no network access, ads, or tracking; your existing audio files are never modified.
+### App updates
+
+From 0.5.0, open **Library → Settings → App updates** and tap **Check for updates**. Automatic checks are optional and off by default. The app offers the latest stable GitHub APK for the installed architecture. This bypasses F-Droid’s checks. If you prefer F-Droid, keep updating there.
+
+Choose **Download** to start. You can switch apps, cancel and resume, or skip this version until the next one. A manual check also shows a skipped release. After a restart the app can reuse a verified download. Pause playback and finish any ZIP import, then tap **Install update**. If Android opens “Install unknown apps”, allow EVB Folder Player, return and tap **Install update** again. Confirm **Update** in Android. Restarting alone never installs an APK.
+
+Only optional updates need network access. The updater checks the SHA-256 digest from GitHub, installed and downloaded signers against the release certificate, application ID, CPU architecture, version name and increasing Android version code. It confirms that GitHub still offers the same release before opening the installer. No library data is sent. See the [privacy policy](PRIVACY.md).
 
 ## Development
 

@@ -2,6 +2,9 @@ import { Platform } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 const paths = {
+  settings:
+    'M4 6h4m4 0h8M4 12h10m4 0h2M4 18h2m4 0h10M12 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM18 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM10 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
+  download: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
   play: 'M8 4L20 12L8 20Z',
   pause: 'M7 5v14M17 5v14',
   folder: 'M3 7V5a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z',

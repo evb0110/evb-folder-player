@@ -3,8 +3,12 @@ module.exports = function withFolderPlayer(config) {
   config = withAndroidManifest(config, config => {
     const manifest = config.modResults.manifest;
     manifest.$['xmlns:tools'] = 'http://schemas.android.com/tools';
-    // Offline playback needs neither networking nor vibration.
-    for (const permission of ['INTERNET', 'ACCESS_NETWORK_STATE', 'VIBRATE']) {
+    // Only the opt-in updater uses INTERNET. Replace the old removal on incremental prebuilds.
+    manifest['uses-permission'] = (manifest['uses-permission'] ?? []).filter(
+      item => item.$['android:name'] !== 'android.permission.INTERNET',
+    );
+    manifest['uses-permission'].push({ $: { 'android:name': 'android.permission.INTERNET' } });
+    for (const permission of ['ACCESS_NETWORK_STATE', 'VIBRATE']) {
       const name = `android.permission.${permission}`;
       manifest['uses-permission'] = (manifest['uses-permission'] ?? []).filter(item => item.$['android:name'] !== name);
       manifest['uses-permission'].push({ $: { 'android:name': name, 'tools:node': 'remove' } });

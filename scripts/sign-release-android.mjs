@@ -40,6 +40,7 @@ const run = (tool, args) =>
   execFileSync(join(tools, tool), args, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 mkdirSync(signedDir, { recursive: true });
 const sums = [];
+const hasUpdater = app.android.versionCode >= 12;
 for (const abi of ['arm64-v8a', 'armeabi-v7a']) {
   const name = `EVB-Folder-Player-${app.version}-${abi}.apk`;
   const source = join(unsignedDir, name.replace('.apk', '-unsigned.apk'));
@@ -52,7 +53,10 @@ for (const abi of ['arm64-v8a', 'armeabi-v7a']) {
     ) ||
     !badging.includes(`application-label:'${app.name}'`) ||
     !badging.includes(`native-code: '${abi}'`) ||
-    badging.includes('android.permission.INTERNET')
+    ['INTERNET', 'REQUEST_INSTALL_PACKAGES', 'POST_NOTIFICATIONS'].some(
+      permission => badging.includes(`android.permission.${permission}'`) !== hasUpdater,
+    ) ||
+    badging.includes('android.permission.RECORD_AUDIO')
   ) {
     throw new Error(`Unexpected package, version, label, ABI or permissions: ${source}`);
   }

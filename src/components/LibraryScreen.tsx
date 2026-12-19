@@ -8,6 +8,7 @@ import { Action, IconButton, Segmented } from './Controls';
 import { BookCover } from './BookCover';
 import { Icon } from './Icon';
 import { Header } from './Header';
+import { AppSettings } from './AppSettings';
 import { ThemePicker } from './ThemePicker';
 
 type TMode = 'books' | 'folders';
@@ -67,7 +68,11 @@ export function LibraryScreen({
         right={
           <>
             <IconButton name="history" label="History" onPress={onHistory} />
-            <IconButton name="theme" label="Theme" active={panel === 'theme'} onPress={() => togglePanel('theme')} />
+            {Platform.OS === 'android' ? (
+              <AppSettings scanning={busy} onOpen={() => setPanel(null)} />
+            ) : (
+              <IconButton name="theme" label="Theme" active={panel === 'theme'} onPress={() => togglePanel('theme')} />
+            )}
             <IconButton
               name="plus"
               label="Add audiobooks"

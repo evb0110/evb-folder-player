@@ -30,7 +30,7 @@ The current [AI policy](https://izzyondroid.org/docs/general/AppInclusionPolicy/
 
   Each folder keeps its own listening position. Progress is saved during playback and on pause, with history, bookmarks, checkpoints before jumps and undo. It has chapter lists with natural filename ordering, playback speed, a volume boost of up to 12 dB, a sleep timer, a large car mode, light and dark themes, and background playback with play/pause and 20-second jumps on the lock screen and in the notification. Headset next/previous presses are ignored so a book cannot skip chapters by accident.
 
-  No accounts, ads, analytics or tracking. The release APK has no INTERNET permission.
+  No accounts, ads, analytics or tracking. Network access is for optional GitHub updates. Automatic checks are off by default.
 
   Releases on GitHub carry two APKs: EVB-Folder-Player-<version>-arm64-v8a.apk and EVB-Folder-Player-<version>-armeabi-v7a.apk (same versionCode and signing key). Please track whichever ABI you prefer. For 0.4.0, arm64-v8a is 28.7 MB (28,693,445 bytes) and armeabi-v7a is 23.5 MB (23,512,037 bytes).
   ```

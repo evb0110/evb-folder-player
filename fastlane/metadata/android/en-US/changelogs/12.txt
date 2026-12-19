@@ -1,0 +1,1 @@
+Check for updates in Library → Settings. Download a signed APK from GitHub, follow progress and confirm installation in Android. Automatic checks are off by default. Direct updates bypass F-Droid’s checks. Listening stays offline.

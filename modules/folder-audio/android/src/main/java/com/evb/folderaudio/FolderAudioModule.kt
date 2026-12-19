@@ -21,6 +21,9 @@ class FolderAudioModule : Module() {
   private val scanner = Executors.newSingleThreadExecutor()
   override fun definition() = ModuleDefinition {
     Name("FolderAudio")
+    AsyncFunction("appUpdate") { action: String, expected: String ->
+      AppUpdates.action(context.applicationContext, appContext.currentActivity, action, expected)
+    }.runOnQueue(Queues.MAIN)
     AsyncFunction("getTheme") { store.read("theme", "system") }
     AsyncFunction("setTheme") { value: String ->
       require(value in listOf("system", "light", "dark")) { "Unknown theme" }

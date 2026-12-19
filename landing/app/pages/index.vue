@@ -179,8 +179,8 @@
         <div>
           <h2 id="privacy-title">Your listening stays yours</h2>
           <p>
-            The Android app has no network permission. No accounts, ads, analytics or tracking. Your library, bookmarks
-            and listening history stay on your device. Your audio files are never modified, moved, renamed or deleted.
+            Listening works offline. Only optional app updates use the network. Your library, bookmarks and listening
+            history stay on your device. No accounts, ads, analytics or tracking.
           </p>
           <a :href="`${REPOSITORY_URL}/blob/master/PRIVACY.md`" v-bind="NEW_TAB"
             >Read the privacy policy <span aria-hidden="true">↗</span></a
@@ -217,9 +217,9 @@
             <span class="step-number" aria-hidden="true">03</span>
             <h3>Keep up to date</h3>
             <p>
-              Add the <a :href="RELEASES_URL" v-bind="NEW_TAB">GitHub Releases URL</a> to
-              <a href="https://github.com/ImranR98/Obtainium" v-bind="NEW_TAB">Obtainium</a> and select the APK for your
-              phone's architecture. Install updates over the existing app to keep your library and history.
+              Open <strong>Library → Settings → App updates</strong> to check GitHub. Choose Download, then Install
+              update and confirm in Android. Automatic checks are off by default. Direct updates bypass F-Droid’s
+              checks. You can keep using F-Droid instead.
             </p>
             <p>Clearing app storage or uninstalling removes saved progress, leaving your audio files untouched.</p>
           </li>

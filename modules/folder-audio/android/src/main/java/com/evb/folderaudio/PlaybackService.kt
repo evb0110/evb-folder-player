@@ -54,6 +54,7 @@ class PlaybackService : MediaSessionService() {
   /** Internal, with [audioSessionId] and [platformToken], for the instrumentation test. */
   internal var enhancer: LoudnessEnhancer? = null
     private set
+  internal fun busyForUpdate() = player.playWhenReady || expectedPosition != null
   internal fun audioSessionId() = player.audioSessionId
   internal fun platformToken() = session?.platformToken
 
