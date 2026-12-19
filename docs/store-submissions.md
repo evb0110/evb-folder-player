@@ -2,7 +2,7 @@
 
 | Store | Status | Account needed | Where |
 | --- | --- | --- | --- |
-| GitHub Releases | Published, v0.3.7 | none | <https://github.com/evb0110/evb-folder-player/releases> |
+| GitHub Releases | Published, [v0.4.0](https://github.com/evb0110/evb-folder-player/releases/tag/v0.4.0) | none | <https://github.com/evb0110/evb-folder-player/releases> |
 | IzzyOnDroid | Not submitted; current AI policy conflicts with generated app code | Codeberg | <https://izzyondroid.org/docs/general/AppInclusionPolicy/#ai-policy> |
 | F-Droid | Published since October 16, 2026; new tags are added by F-Droid's update bot | none for updates | <https://f-droid.org/packages/com.evb.folderplayer/> |
 
@@ -32,7 +32,7 @@ The current [AI policy](https://izzyondroid.org/docs/general/AppInclusionPolicy/
 
   No accounts, ads, analytics or tracking. The release APK has no INTERNET permission.
 
-  Releases on GitHub carry two APKs: EVB-Folder-Player-<version>-arm64-v8a.apk and EVB-Folder-Player-<version>-armeabi-v7a.apk (same versionCode and signing key). Please track whichever ABI you prefer. For 0.3.3, arm64-v8a is 28.7 MB (28,656,581 bytes) and armeabi-v7a is 23.5 MB (23,479,269 bytes).
+  Releases on GitHub carry two APKs: EVB-Folder-Player-<version>-arm64-v8a.apk and EVB-Folder-Player-<version>-armeabi-v7a.apk (same versionCode and signing key). Please track whichever ABI you prefer. For 0.4.0, arm64-v8a is 28.7 MB (28,693,445 bytes) and armeabi-v7a is 23.5 MB (23,512,037 bytes).
   ```
 
 - **Build instructions:**
@@ -50,6 +50,10 @@ The current [AI policy](https://izzyondroid.org/docs/general/AppInclusionPolicy/
 4. Submit, then watch the issue for questions. Codeberg emails you when someone replies.
 
 ## F-Droid
+
+On 19 December 2026 the F-Droid package API listed 0.3.7 (10) as the suggested version. GitHub now has 0.4.0 (11). The signed arm64 APK passed local F-Droid Binaries verification. The update bot handles new tags automatically.
+
+### Original submission history
 
 The inclusion request is [merge request !51066](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/51066), from the public [personal fork](https://gitlab.com/7149553/fdroiddata) branch `com.evb.folderplayer`. Continue changes and reviewer replies in this request; do not open a duplicate. The submitted metadata uses `AutoUpdateMode: Version`; the tag filter remains in `UpdateCheckMode`. GitLab's schema rejects `Version v%v`, even though the earlier lint check accepted it.
 
