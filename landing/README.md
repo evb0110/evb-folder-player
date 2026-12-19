@@ -53,7 +53,7 @@ The default local build uses the Node server preset. Open the page and `/api/rel
 
 ## Film
 
-The hero film is recorded from the app's web preview, not drawn by hand, and turned into a video with Remotion, as on the EVB Viewer landing.
+The demo uses the app’s web preview and Remotion. The video loads when the demo reaches the viewport. A manual pause persists across scrolling.
 
 1. `recorder/record.mjs` serves the root web export (`dist/web`) with `scripts/preview-web.mjs` on a free loopback port and drives it in headless Chromium. The flow in `recorder/flows/player.mjs` plays the bundled sample book, jumps 20 seconds, sets a volume boost, picks a chapter, switches to car mode, and ends in the library and History. Each state is captured as SVG with dom-to-svg into `../.devkit/films/capture/`; captures are render inputs and are not committed. QA screenshots of every state go to `../.devkit/films/qa/`. The page clock, locale and time zone are fixed, so History shows the same times on every recording.
 2. `recorder/render.mjs` renders `recorder/film/makeRealFilm.tsx`, a Remotion composition that sequences the 412 × 915 phone recordings with taps, to `public/films/player.mp4` (light) and `player-dark.mp4` at 2x, each with a `-poster.jpg`. It writes `app/films/player.json` with the render date for the page's structured data.
@@ -83,7 +83,20 @@ for id in 1 2 3 4 5 6 7; do cwebp -quiet -q 80 -resize 400 0 "public/screenshots
 
 Screenshots 1-6 capture the web preview at the phone film's 412-pixel width, saved at 1080 × 2400. Screenshot 7 is the Android 16 lock screen of an emulator running the release APK. The gallery reserves each thumbnail's dimensions and loads it lazily. Their captions and alt text live in `SCREENSHOTS` in `shared/site.ts`. Fonts and icons are bundled locally.
 
-The store card is plain text with “In review”, without badges or outbound listing links. In `shared/site.ts`, replace the store's `url: null` with its confirmed listing URL to enable that card in one line. Both availability and the link label are derived from the URL; there is no separate flag to synchronize. Update the store section's introductory copy once F-Droid publishes the app. IzzyOnDroid is not listed: its AI policy conflicts with how the app was written (see [store submissions](../docs/store-submissions.md)).
+F-Droid is live. Its listing URL in `shared/site.ts` supplies both download links. IzzyOnDroid is excluded for the reasons in [store submissions](../docs/store-submissions.md).
+
+## Hero artwork
+
+The folder and its books are an offline C++ render on a transparent background. To reproduce the web asset, run these commands from `landing/` with the cpp-renderer skill installed, a C++17 compiler, uv and libwebp.
+
+```sh
+export TMPDIR="$(agent-tmpdir folder-art)"
+S="$HOME/.agents/skills/cpp-renderer"
+agent-env run --local --mem 1G --workers 2 -- uv run --script "$S/scripts/render.py" art/audiobooks.cpp -o "$TMPDIR/books" --size 800x800 --grid 6 --jobs 2 --seed 42
+cwebp -quiet -q 93 -m 6 -sharp_yuv "$TMPDIR/books.png" -o public/audiobooks.webp
+```
+
+Inspect the proof on light and dark backgrounds before encoding. The runner checks a lossless master. The site uses a smaller lossy RGB copy with lossless alpha. The image is decorative and all text and actions are HTML.
 
 ## Expo isolation
 

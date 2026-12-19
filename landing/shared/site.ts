@@ -26,12 +26,12 @@ export const SCREENSHOTS = [
   {
     id: 4,
     title: 'Larger controls',
-    alt: 'Car mode with an extra-large play button, separate 20-second backward and forward controls, and a keep-screen-on control.',
+    alt: 'Car mode with an extra-large pause button, separate 20-second backward and forward controls, and a keep-screen-on control.',
   },
   {
     id: 5,
     title: 'Louder when you need it',
-    alt: 'Dark-themed audiobook player with volume boost options from off to +12 dB, with +6 dB selected.',
+    alt: 'Dark-themed audiobook player with volume boost options from off to +12 dB and the current setting highlighted.',
   },
   {
     id: 6,

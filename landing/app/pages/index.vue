@@ -14,21 +14,19 @@
     <main id="main">
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-intro">
-          <img class="hero-icon" src="/icon.png" alt="" width="88" height="88" />
-          <p class="kicker">Offline audiobooks · Android</p>
-          <h1 id="hero-title">EVB Folder Player</h1>
-          <p class="lede">Your audiobooks. Your folders.<br />Your place, saved.</p>
+          <p class="kicker">Free · Offline · Android</p>
+          <h1 id="hero-title">Audiobooks from your folders</h1>
+          <p class="lede">
+            Choose a folder or open a ZIP. EVB Folder Player remembers your place in every book, even when you switch
+            between them.
+          </p>
         </div>
-
-        <div class="hero-film">
-          <FilmPlayer :label="FILM_DESCRIPTION" />
-          <p class="film-caption">Recorded from the app's browser preview.</p>
-        </div>
+        <img class="hero-art" src="/audiobooks.webp" width="800" height="800" alt="" fetchpriority="high" />
 
         <div class="hero-get">
           <div class="downloads">
             <a class="download-row" v-bind="download('arm64-v8a')">
-              <UIcon class="download-icon" name="i-lucide-download" />
+              <UIcon class="download-icon" name="i-lucide-smartphone" />
               <span class="download-copy">
                 <strong>{{ arm64 ? 'Download for Android' : 'Get it on GitHub Releases' }}</strong>
                 <small>
@@ -48,7 +46,32 @@
               </span>
             </div>
           </div>
-          <p class="hero-note">Choose a folder or open a ZIP, press play, and pick up where you left off.</p>
+          <div class="hero-links">
+            <a href="#demo"><UIcon name="i-lucide-circle-play" />See the player</a>
+            <a v-if="STORES[0]?.url" :href="STORES[0].url" v-bind="NEW_TAB">Get it on F-Droid ↗</a>
+          </div>
+        </div>
+      </section>
+
+      <section id="demo" class="demo" aria-labelledby="demo-title">
+        <div class="demo-copy">
+          <p class="kicker">Inside the player</p>
+          <h2 id="demo-title">One book, three views</h2>
+          <dl>
+            <dt>Listen</dt>
+            <dd>Set the pace, boost a quiet voice or mark a passage to hear again.</dd>
+            <dt>Chapters</dt>
+            <dd>Browse files in reading order. The playback controls stay within reach below the list.</dd>
+            <dt>Car</dt>
+            <dd>
+              Get a large play button, separate 20-second jumps and a switch to keep the screen on. Go back to the same
+              spot in the chapter list.
+            </dd>
+          </dl>
+        </div>
+        <div class="demo-film">
+          <FilmPlayer :label="FILM_DESCRIPTION" />
+          <p class="film-caption">Recorded from the browser preview</p>
         </div>
       </section>
 
@@ -119,7 +142,7 @@
 
       <section class="features" aria-labelledby="features-title">
         <h2 id="features-title" class="section-title">Made for listening</h2>
-        <p class="section-lede">The books you already own, with a little less friction.</p>
+        <p class="section-lede">From the first import to the last chapter.</p>
         <div class="feature-grid">
           <article class="feature feature-wide">
             <div>
@@ -171,10 +194,10 @@
         <ol class="install-grid">
           <li class="install-step">
             <span class="step-number" aria-hidden="true">01</span>
-            <h3>Download and install</h3>
+            <h3>Choose your APK</h3>
             <p>
-              Choose arm64-v8a for most phones, or armeabi-v7a for older 32-bit phones. Open the APK and, when Android
-              asks, allow your browser or file manager to install unknown apps.
+              Choose arm64-v8a for most phones, or armeabi-v7a for older 32-bit phones. After checking the file, open it
+              and, when Android asks, allow your browser or file manager to install unknown apps.
             </p>
           </li>
           <li class="install-step">
@@ -182,7 +205,7 @@
             <h3>Verify the download</h3>
             <p>
               Download <a v-bind="download('checksums')">SHA256SUMS</a> into the same folder as the APK. Check it on
-              your computer:
+              your computer.
             </p>
             <span class="command-label">macOS</span>
             <code>shasum -a 256 -c SHA256SUMS --ignore-missing</code>
@@ -462,25 +485,24 @@ useHead(() => ({
 
 .hero {
   display: grid;
-  grid-template-areas:
-    'intro film'
-    'get film';
-  grid-template-rows: 1fr 1fr;
-  grid-template-columns: minmax(0, 500px) auto;
-  gap: 0 clamp(48px, 7vw, 104px);
-  justify-content: center;
-  padding: 44px 0 64px;
+  grid-template-areas: 'intro art' 'get art';
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 0 5%;
+  align-items: center;
+  padding: clamp(48px, 6vw, 84px) 3%;
 }
 
 .hero-intro {
   grid-area: intro;
   align-self: end;
 }
-
-/* The phone and its controls fit the first screen beside the copy. */
-.hero-film {
-  grid-area: film;
-  width: clamp(250px, calc((100svh - 250px) * 0.45), 310px);
+.hero-art {
+  grid-area: art;
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  justify-self: center;
+  filter: drop-shadow(0 26px 22px rgb(15 44 29 / 17%));
 }
 
 .hero-get {
@@ -489,18 +511,63 @@ useHead(() => ({
   width: min(100%, 430px);
 }
 
+.hero-links {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-top: 12px;
+  color: var(--accent-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.hero-links a {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  min-height: 44px;
+}
+
+.demo {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10%;
+  background: var(--accent-soft);
+  border-radius: 32px;
+  padding: 44px 6%;
+  margin-bottom: 60px;
+}
+
+.demo-copy {
+  max-width: 410px;
+}
+.demo-copy h2 {
+  font-size: clamp(30px, 3.3vw, 44px);
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  margin-top: 16px;
+}
+.demo-copy dt {
+  font-size: 19px;
+  font-weight: 650;
+  color: var(--accent-ink);
+  margin-top: 26px;
+}
+.demo-copy dd {
+  color: var(--ink-muted);
+  line-height: 1.55;
+  margin-top: 5px;
+}
+.demo-film {
+  width: min(260px, 70vw);
+  flex-shrink: 0;
+}
 .film-caption {
   margin: 6px 0 0;
   color: var(--ink-subtle);
   font-size: 12px;
   text-align: center;
-}
-
-.hero-icon {
-  display: block;
-  margin-bottom: 22px;
-  border: 1px solid var(--line);
-  border-radius: 22px;
 }
 
 .kicker {
@@ -515,9 +582,9 @@ useHead(() => ({
 
 h1 {
   margin: 14px 0 0;
-  font-size: clamp(36px, 4.2vw, 58px);
-  font-weight: 650;
-  line-height: 1.08;
+  font-size: clamp(42px, 5.1vw, 70px);
+  font-weight: 680;
+  line-height: 1.04;
   letter-spacing: -0.04em;
   text-wrap: balance;
 }
@@ -605,13 +672,6 @@ h1 {
   display: flex;
   align-items: center;
   gap: 14px;
-}
-
-.hero-note {
-  margin: 24px 0 0;
-  color: var(--ink-muted);
-  font-size: 14px;
-  line-height: 1.6;
 }
 
 .screenshots {
@@ -989,31 +1049,6 @@ h1 {
 }
 
 @media (max-width: 1000px) {
-  .hero {
-    grid-template-areas:
-      'intro'
-      'get'
-      'film';
-    grid-template-rows: none;
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    text-align: center;
-  }
-
-  .hero-icon {
-    margin-right: auto;
-    margin-left: auto;
-  }
-
-  .hero-film {
-    width: min(290px, 76vw);
-    margin-top: 44px;
-  }
-
-  .release-links {
-    justify-content: center;
-  }
-
   .screenshot-gallery {
     grid-auto-columns: 180px;
     overflow-x: auto;
@@ -1045,6 +1080,33 @@ h1 {
   }
 }
 
+@media (max-width: 760px) {
+  .hero {
+    grid-template-areas: 'art' 'intro' 'get';
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    text-align: center;
+    padding: 20px 0 42px;
+  }
+  .hero-art {
+    width: min(56vw, 248px);
+    margin-bottom: 20px;
+  }
+  .hero-intro {
+    max-width: 490px;
+  }
+  .release-links,
+  .hero-links {
+    justify-content: center;
+  }
+  .demo {
+    flex-direction: column;
+    gap: 30px;
+    padding: 32px 7%;
+    margin-bottom: 42px;
+  }
+}
+
 @media (max-width: 580px) {
   .page {
     padding: 0 18px;
@@ -1058,24 +1120,12 @@ h1 {
     font-size: 14px;
   }
 
-  .hero {
-    padding: 28px 0 40px;
-  }
-
-  .hero-icon {
-    width: 64px;
-    height: 64px;
-    margin-bottom: 18px;
-    border-radius: 16px;
-  }
-
   .kicker {
     font-size: 10px;
   }
 
   h1 {
-    max-width: 320px;
-    font-size: 38px;
+    font-size: clamp(34px, 10vw, 44px);
   }
 
   .lede {
@@ -1099,9 +1149,8 @@ h1 {
     display: none;
   }
 
-  .hero-note {
-    max-width: 290px;
-    margin-top: 18px;
+  .hero-links {
+    gap: 14px;
     font-size: 13px;
   }
 

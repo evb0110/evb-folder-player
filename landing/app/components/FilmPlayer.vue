@@ -1,5 +1,5 @@
 <template>
-  <figure class="film">
+  <figure ref="container" class="film">
     <div class="film-phone">
       <div class="film-screen" :style="{ aspectRatio: `${film.width} / ${film.height}` }">
         <video
@@ -12,10 +12,11 @@
           muted
           playsinline
           loop
-          preload="auto"
+          preload="metadata"
           disablepictureinpicture
           @loadedmetadata="onMetadata"
           @playing="showPoster = false"
+          @timeupdate="time = video?.currentTime ?? 0"
           @play="playing = true"
           @pause="playing = false"
         />
@@ -29,7 +30,7 @@
             alt=""
             :width="film.width"
             :height="film.height"
-            fetchpriority="high"
+            loading="lazy"
           />
         </picture>
       </div>
@@ -46,7 +47,10 @@
         :aria-valuemin="0"
         :aria-valuemax="Math.round(duration)"
         :aria-valuenow="Math.round(time)"
-        @pointerdown="seekFromPointer"
+        @pointerdown="startSeek"
+        @pointermove="seekFromPointer"
+        @keydown.home.prevent="seekTo(0)"
+        @keydown.end.prevent="seekTo(duration)"
         @keydown.left.prevent="seekTo(time - 1)"
         @keydown.right.prevent="seekTo(time + 1)"
       >
@@ -58,7 +62,7 @@
 </template>
 
 <script setup lang="ts">
-import { useIntersectionObserver, usePreferredReducedMotion, useRafFn } from '@vueuse/core';
+import { useIntersectionObserver, usePreferredReducedMotion } from '@vueuse/core';
 import film from '~/films/player.json';
 
 defineProps<{ label: string }>();
@@ -68,16 +72,18 @@ const colorMode = useColorMode();
 const src = computed(() => (colorMode.value === 'dark' ? '/films/player-dark.mp4' : '/films/player.mp4'));
 const video = useTemplateRef<HTMLVideoElement>('video');
 const reducedMotion = usePreferredReducedMotion();
+const container = useTemplateRef<HTMLElement>('container');
 const mounted = ref(false);
+const manuallyPaused = ref(false);
 const playing = ref(false);
 const showPoster = ref(true);
 const visible = ref(false);
 const time = ref(0);
-const duration = ref(0);
+const duration = ref(film.frames / film.fps);
 const still = computed(() => reducedMotion.value === 'reduce');
 
 function play() {
-  showPoster.value = false;
+  // Keep the poster visible if the browser blocks autoplay.
   void video.value?.play().catch(() => {});
 }
 
@@ -89,15 +95,17 @@ function onMetadata() {
   duration.value = element.duration;
   element.currentTime = film.intro / film.fps;
   time.value = element.currentTime;
-  if (visible.value && !still.value) {
+  if (visible.value && !still.value && !manuallyPaused.value) {
     play();
   }
 }
 
 function toggle() {
   if (video.value?.paused) {
+    manuallyPaused.value = false;
     play();
   } else {
+    manuallyPaused.value = true;
     video.value?.pause();
   }
 }
@@ -112,29 +120,18 @@ function seekTo(seconds: number) {
   showPoster.value = false;
 }
 
-function seekFromPointer(event: PointerEvent) {
-  if (!(event.currentTarget instanceof HTMLElement)) {
-    return;
-  }
-  const rect = event.currentTarget.getBoundingClientRect();
-  const seek = (clientX: number) =>
-    seekTo(Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) * duration.value);
-  seek(event.clientX);
-  const move = (moveEvent: PointerEvent) => seek(moveEvent.clientX);
-  const up = () => {
-    window.removeEventListener('pointermove', move);
-    window.removeEventListener('pointerup', up);
-  };
-  window.addEventListener('pointermove', move);
-  window.addEventListener('pointerup', up);
+function startSeek(event: PointerEvent) {
+  if (!(event.currentTarget instanceof HTMLElement)) return;
+  event.currentTarget.setPointerCapture(event.pointerId);
+  seekFromPointer(event);
 }
 
-// timeupdate fires only a few times a second; follow the playhead every frame instead.
-useRafFn(() => {
-  if (video.value && playing.value) {
-    time.value = video.value.currentTime;
-  }
-});
+function seekFromPointer(event: PointerEvent) {
+  const track = event.currentTarget;
+  if (!(track instanceof HTMLElement) || !track.hasPointerCapture(event.pointerId)) return;
+  const rect = track.getBoundingClientRect();
+  seekTo(((event.clientX - rect.left) / rect.width) * duration.value);
+}
 
 // A theme change loads the other recording; its poster shows until it plays.
 watch(src, () => {
@@ -143,23 +140,18 @@ watch(src, () => {
   time.value = 0;
 });
 
-// Plays only while on screen.
-useIntersectionObserver(video, ([entry]) => {
+// Defer the video request until the demo is on screen. Leaving the viewport
+// pauses even manually started reduced-motion playback.
+useIntersectionObserver(container, ([entry]) => {
   visible.value = Boolean(entry?.isIntersecting);
-  const element = video.value;
-  if (!element || still.value || element.readyState < 1) {
-    return;
-  }
-  if (visible.value) {
-    play();
-  } else {
-    element.pause();
-  }
+  if (visible.value) mounted.value = true;
 });
 
-onMounted(() => {
-  // The reduced-motion preference is known only in the browser.
-  mounted.value = true;
+watch([visible, still], () => {
+  const element = video.value;
+  if (!element) return;
+  if (!visible.value || still.value) element.pause();
+  else if (!manuallyPaused.value && element.readyState >= 1) play();
 });
 </script>
 
@@ -205,8 +197,8 @@ onMounted(() => {
 .film-toggle {
   display: grid;
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   place-items: center;
   border-radius: 8px;
   color: var(--ink);
@@ -221,10 +213,10 @@ onMounted(() => {
 .film-track {
   position: relative;
   flex: 1;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: var(--line);
+  height: 44px;
+  padding: 20px 0;
+  background: linear-gradient(var(--line), var(--line)) center / 100% 4px no-repeat;
+  touch-action: pan-y;
   cursor: pointer;
 }
 

@@ -43,6 +43,7 @@ for (const { name, inputProps } of themes) {
     composition,
     inputProps,
     codec: 'h264',
+    concurrency: 2,
     // Lossless frames keep small interface text sharp; still stretches cost almost nothing.
     imageFormat: 'png',
     crf: 26,
