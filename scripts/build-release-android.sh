@@ -41,24 +41,27 @@ mkdir -p "$out" .devkit/release-tmp
 out="$(cd "$out" && pwd)"
 export TMPDIR="${TMPDIR:-$PWD/.devkit/release-tmp}"
 scratch="$(mktemp -d "$TMPDIR/fdroid-release.XXXXXX")"
+# Reuse one task-owned connection for the many consecutive evidence transfers.
+transport=(-o ControlMaster=auto -o "ControlPath=$scratch/ssh" -o ControlPersist=60)
 remote=''
 cleanup() {
   if [[ -n "$remote" ]]; then
     # On interruption, stop the remote supervisor so its trap stops task containers.
-    ssh "$host" "if test -f '$remote/supervisor.pid'; then kill -TERM \$(cat '$remote/supervisor.pid') 2>/dev/null || true; fi" || true
+    ssh "${transport[@]}" "$host" "if test -f '$remote/supervisor.pid'; then kill -TERM \$(cat '$remote/supervisor.pid') 2>/dev/null || true; fi" || true
     if [[ "${collected:-false}" == true ]]; then
-      ssh "$host" "rm -rf '$remote'" || true
+      ssh "${transport[@]}" "$host" "rm -rf '$remote'" || true
     else
       echo "Uncollected remote evidence retained: $host:$remote" >&2
     fi
   fi
+  if [[ -S "$scratch/ssh" ]]; then ssh -S "$scratch/ssh" -O exit "$host" 2>/dev/null || true; fi
   rm -rf "$scratch"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 fleet-host check "$host" </dev/null
-remote="$(ssh "$host" 'mkdir -p ~/.devkit/folder-player-release; mktemp -d ~/.devkit/folder-player-release/run.XXXXXX')"
+remote="$(ssh "${transport[@]}" "$host" 'mkdir -p ~/.devkit/folder-player-release; mktemp -d ~/.devkit/folder-player-release/run.XXXXXX')"
 # Cleanup removes this directory, so it must be a run directory under a home folder.
 [[ "$remote" =~ ^/home/[a-z_][a-z0-9_-]*/\.devkit/folder-player-release/run\.[a-zA-Z0-9]+$ ]]
 git bundle create "$scratch/source.bundle" HEAD
@@ -66,10 +69,10 @@ git show "$commit:docs/fdroid/com.evb.folderplayer.yml" > "$scratch/recipe.yml"
 git show "$commit:app.json" > "$scratch/app.json"
 version="$(node -p "require('$scratch/app.json').expo.version")"
 code="$(node -p "require('$scratch/app.json').expo.android.versionCode")"
-scp "$scratch/source.bundle" "$scratch/recipe.yml" "$host:$remote/" >/dev/null
+scp "${transport[@]}" "$scratch/source.bundle" "$scratch/recipe.yml" "$host:$remote/" >/dev/null
 if [[ -n "${FOLDER_PLAYER_UPSTREAM_APK:-}" ]]; then
   [[ "$abis" == arm64-v8a ]] || { echo 'Binaries verification requires arm64-v8a only' >&2; exit 1; }
-  scp "$FOLDER_PLAYER_UPSTREAM_APK" "$host:$remote/upstream.apk" >/dev/null
+  scp "${transport[@]}" "$FOLDER_PLAYER_UPSTREAM_APK" "$host:$remote/upstream.apk" >/dev/null
 fi
 cat > "$scratch/container.sh" <<'CONTAINER'
 #!/bin/bash
@@ -86,8 +89,10 @@ sdkmanager 'platform-tools' 'build-tools;31.0.0'
 git clone https://gitlab.com/fdroid/fdroidserver.git /task/fdroidserver
 git -C /task/fdroidserver config transfer.fsckObjects true
 git -C /task/fdroidserver checkout c21c177ff6d813697aaf9c988ca9fbb2b571b468
-git -C "$home_vagrant/gradlew-fdroid" fetch origin
-git -C "$home_vagrant/gradlew-fdroid" checkout c7227d147483979bb5c408048cee3533a8814fb0
+# The build image can contain a shallow checkout newer than the release pin.
+dispatcher=c7227d147483979bb5c408048cee3533a8814fb0
+git -C "$home_vagrant/gradlew-fdroid" fetch --depth=1 origin "$dispatcher"
+git -C "$home_vagrant/gradlew-fdroid" checkout "$dispatcher"
 git clone https://gitlab.com/fdroid/fdroid-bootstrap-buildserver.git /task/bootstrap
 git -C /task/bootstrap config transfer.fsckObjects true
 git -C /task/bootstrap checkout b33507043e6750065745dd2d8c35d3bb5c633c11
@@ -333,24 +338,24 @@ if $release; then
   out="$release_out/unsigned"
   mkdir "$out"
 fi
-scp "$scratch/container.sh" "$scratch/supervisor.sh" "$host:$remote/" >/dev/null
+scp "${transport[@]}" "$scratch/container.sh" "$scratch/supervisor.sh" "$host:$remote/" >/dev/null
 flow_start=$(date +%s)
 status=0
 # Pass arguments through Bash quoting, including the job list.
 printf -v command 'bash %q %q %q %q %q %q' "$remote/supervisor.sh" "$remote" "$commit" "$code" "$image" "$concurrency"
 for job in "${jobs[@]}"; do printf -v command '%s %q' "$command" "$job"; done
-ssh "$host" "$command" 2>&1 | tee "$out/supervisor.log" || status=$?
+ssh "${transport[@]}" "$host" "$command" 2>&1 | tee "$out/supervisor.log" || status=$?
 # Collect failures as well as successes. Never mask a build failure with missing evidence.
 collected=true
 for file in supervisor.log timings.tsv resources.tsv image.json docker-images-before.txt docker-containers-before.txt docker-containers-after.txt; do
-  [[ "$file" == supervisor.log ]] || scp "$host:$remote/$file" "$out/" >/dev/null 2>&1 || collected=false
+  [[ "$file" == supervisor.log ]] || scp "${transport[@]}" "$host:$remote/$file" "$out/" >/dev/null 2>&1 || collected=false
 done
 for job in "${jobs[@]}"; do
   dest="$out/$job"
   mkdir -p "$dest"
-  scp "$host:$remote/$job/build.log" "$dest/" >/dev/null 2>&1 || true
-  scp "$host:$remote/$job/timing.tsv" "$dest/" >/dev/null 2>&1 || true
-  scp -r "$host:$remote/$job/evidence/." "$dest/" >/dev/null 2>&1 || {
+  scp "${transport[@]}" "$host:$remote/$job/build.log" "$dest/" >/dev/null 2>&1 || true
+  scp "${transport[@]}" "$host:$remote/$job/timing.tsv" "$dest/" >/dev/null 2>&1 || true
+  scp "${transport[@]}" -r "$host:$remote/$job/evidence/." "$dest/" >/dev/null 2>&1 || {
     [[ "$status" != 0 ]] || status=1
   }
 done
