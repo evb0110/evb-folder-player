@@ -3,6 +3,7 @@ package com.evb.folderaudio
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.audiofx.Visualizer
 import android.media.session.PlaybackState
 import android.os.SystemClock
@@ -41,12 +42,19 @@ class PlaybackTest {
   private fun command(action: String, data: JSONObject = JSONObject()) { main { PlaybackService.dispatch(activity, action, data) } }
   /** The loudest RMS level, in millibels, that the player's audio session reaches over [ms]. */
   private fun loudness(ms: Long): Int {
+    // Seeking can replace the audio track. Attach only after the seek has
+    // completed and the new track has actually advanced.
+    command("seek", JSONObject().put("position", 2000))
+    await("audio playing from the test passage") {
+      val state = status()
+      state.optBoolean("playing") && !state.optBoolean("loading") && state.optLong("position") in 2100L..3000L
+    }
     var audioSession = 0
     main { audioSession = PlaybackService.instance!!.audioSessionId() }
     val visualizer = Visualizer(audioSession)
     try {
       visualizer.setMeasurementMode(Visualizer.MEASUREMENT_MODE_PEAK_RMS)
-      visualizer.setEnabled(true)
+      assertEquals(Visualizer.SUCCESS, visualizer.setEnabled(true))
       val measurement = Visualizer.MeasurementPeakRms()
       var loudest = Int.MIN_VALUE
       val deadline = SystemClock.elapsedRealtime() + ms
@@ -54,6 +62,7 @@ class PlaybackTest {
         SystemClock.sleep(50)
         if (visualizer.getMeasurementPeakRms(measurement) == Visualizer.SUCCESS) loudest = maxOf(loudest, measurement.mRms)
       }
+      assertTrue("No audio measurement", loudest > Int.MIN_VALUE)
       return loudest
     } finally { visualizer.release() }
   }
@@ -158,14 +167,19 @@ class PlaybackTest {
     } finally { main { controller.release() } }
   }
   @Test fun volumeBoostRaisesOutputAboveSystemVolumeAndPersists() {
-    instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.RECORD_AUDIO)
+    // A device with another automation client can use a pre-granted test APK.
+    if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+      instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.RECORD_AUDIO)
+    }
+    // The original passage peaks at -2.7 dBFS. Leave room for +12 dB so we
+    // measure gain instead of the device's peak limiter at high system volume.
+    val quiet = book().put("tracks", JSONArray().put(track(1).put("uri", "asset:///quiet.flac").put("duration", 16000)))
+    store.replaceRoot("test", listOf(quiet))
     command("toggle")
     await("playing") { status().optBoolean("playing") }
     assertNull(PlaybackService.instance!!.enhancer)
-    command("seek", JSONObject().put("position", 2000))
     val plain = loudness(2500)
     command("boost", JSONObject().put("boost", 12))
-    command("seek", JSONObject().put("position", 2000))
     await("boost reported") { status().optInt("boost") == 12 }
     val boosted = loudness(2500)
     android.util.Log.i("PlaybackTest", "Loudest RMS without and with +12 dB boost: $plain, $boosted mB")

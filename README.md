@@ -80,6 +80,10 @@ ANDROID_SERIAL=emulator-5574 ./gradlew :folder-audio:testDebugUnitTest :folder-a
 
 Instrumentation exercises actual Media3 playback, SQLite reopen, rescan preservation, seek/undo, service recreation, missing-file preservation, media-button suppression, automatic chapter progression, lock-screen jumps through the platform media session, and volume boost measured at the audio output. The test APK has separate application storage; only it declares `RECORD_AUDIO`, for the visualizer that measures the boost.
 
+When another automation client already owns Android's accessibility session, pre-grant the visualizer permission to the installed test package with `adb -s SERIAL shell pm grant com.evb.folderaudio.test android.permission.RECORD_AUDIO`. The test uses the existing grant and runs the same audio measurements.
+
+The gain test uses a quieter copy of the same sample narration so a +12 dB gain fits below full scale. Recreate the test-only fixture from the repository root with `ffmpeg -i assets/sample/chapter-01.wav -t 16 -af volume=0.125 -sample_fmt s16 -c:a flac -bitexact modules/folder-audio/android/src/fixtures/quiet.flac`.
+
 ## Implementation
 
 `modules/folder-audio` owns the Android player, media session, folder discovery, and SQLite state. React screens only issue commands and observe state. The service can run and persist progress without JavaScript. Checkpoints are committed before discontinuities. Restoration validates the resulting seek before replacing the previous saved position. Library refreshes retain listening history even when files disappear.
