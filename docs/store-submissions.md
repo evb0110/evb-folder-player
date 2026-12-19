@@ -2,7 +2,7 @@
 
 | Store | Status | Account needed | Where |
 | --- | --- | --- | --- |
-| GitHub Releases | Published, [v0.4.0](https://github.com/evb0110/evb-folder-player/releases/tag/v0.4.0) | none | <https://github.com/evb0110/evb-folder-player/releases> |
+| GitHub Releases | Published, [v0.5.0](https://github.com/evb0110/evb-folder-player/releases/tag/v0.5.0) | none | <https://github.com/evb0110/evb-folder-player/releases> |
 | IzzyOnDroid | Not submitted; current AI policy conflicts with generated app code | Codeberg | <https://izzyondroid.org/docs/general/AppInclusionPolicy/#ai-policy> |
 | F-Droid | Published since October 16, 2026; new tags are added by F-Droid's update bot | none for updates | <https://f-droid.org/packages/com.evb.folderplayer/> |
 
@@ -32,7 +32,7 @@ The current [AI policy](https://izzyondroid.org/docs/general/AppInclusionPolicy/
 
   No accounts, ads, analytics or tracking. Network access is for optional GitHub updates. Automatic checks are off by default.
 
-  Releases on GitHub carry two APKs: EVB-Folder-Player-<version>-arm64-v8a.apk and EVB-Folder-Player-<version>-armeabi-v7a.apk (same versionCode and signing key). Please track whichever ABI you prefer. For 0.4.0, arm64-v8a is 28.7 MB (28,693,445 bytes) and armeabi-v7a is 23.5 MB (23,512,037 bytes).
+  Releases on GitHub carry two APKs: EVB-Folder-Player-<version>-arm64-v8a.apk and EVB-Folder-Player-<version>-armeabi-v7a.apk (same versionCode and signing key). Please track whichever ABI you prefer. For 0.5.0, arm64-v8a is 28.7 MB (28,697,597 bytes) and armeabi-v7a is 23.5 MB (23,520,285 bytes).
   ```
 
 - **Build instructions:**
@@ -51,7 +51,7 @@ The current [AI policy](https://izzyondroid.org/docs/general/AppInclusionPolicy/
 
 ## F-Droid
 
-On 19 December 2026 the F-Droid package API listed 0.3.7 (10) as the suggested version. GitHub now has 0.4.0 (11). The signed arm64 APK passed local F-Droid Binaries verification. The update bot handles new tags automatically.
+On 20 December 2026 the F-Droid package API listed 0.3.7 (10) as the suggested version. GitHub now has 0.5.0 (12). The signed arm64 APK passed local F-Droid Binaries verification. The update bot handles new tags automatically.
 
 ### Original submission history
 

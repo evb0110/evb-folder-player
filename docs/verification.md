@@ -118,3 +118,20 @@ The signed arm64 APK installed over the published 0.3.7 on an Android 16 emulato
 On the Samsung, both signed APKs played the sample book. Android reported the expected primary ABI after each install. Updating from armeabi-v7a to arm64-v8a retained chapter one at 0:06. Choosing chapter two immediately after the update, pausing and pressing Undo in Car restored chapter one at 0:06. The back arrow returned to Chapters. Neither device logged a release app crash. Physical Bluetooth headset gestures, calls and overnight idle were outside these checks.
 
 The published [v0.4.0](https://github.com/evb0110/evb-folder-player/releases/tag/v0.4.0) APKs were built on BGK from fe9a5db. The build uses a refreshed F-Droid image pin and fetches the pinned Gradle dispatcher revision explicitly in shallow images. SSH reset before the Binaries step, which ran separately using the same source and signed APK. The original, repeat and F-Droid Binaries arm64 builds had identical unsigned bytes. F-Droid verified the signed reference and accepted the existing signing certificate. Both APKs downloaded from GitHub matched the local signed files and passed SHA256SUMS.
+
+# Android in-app updates, 20 December 2026
+
+The updater in 1308f56 checks GitHub's stable release redirect, SHA256SUMS and the device-specific APK length. On the test network, GitHub's unauthenticated API returned HTTP 403 after the shared quota ran out. The public release URLs worked on that same network. The updater uses these URLs and checks the current release again before handing a verified download to Android.
+
+The app passed type checking, lint, formatting, 14 JavaScript tests and 23 JVM tests. The landing passed five tests, type checking and a production build. All 21 Android instrumentation tests passed on the Galaxy A53 (SM-A5360, Android 16). These included selecting the matching ABI and rejecting wrong origins, ambiguous checksums and prerelease tags. The JVM cases included changed bytes of the same length, malformed byte ranges, mismatched signatures and version-code downgrades.
+
+For an end-to-end upgrade on Android 16, a local Gradle override gave the release-signed test build the lower version 0.3.99 (10). The updater used the real public 0.4.0 (11) release. Automatic checks were off initially. A manual check offered the 28.7 MB arm64 APK, including after skipping that version and checking again. The download succeeded with notification permission denied. The app recovered the verified APK after a restart, blocked installation during playback, then opened Android's per-app installation settings after pausing. Cancelling Android's confirmation and trying again worked. The installed APK matched the published 0.4.0 SHA-256 and the sample reopened at 0:23.
+
+Installing the signed 0.5.0 (12) arm64 APK over that 0.4.0 installation kept the sample at 0:23. A manual check reported that the app was up to date. After opting in and restarting, opening the library triggered the same result without another tap on Check for updates. On the Samsung, the signed armeabi-v7a APK played the sample to 0:04. The arm64-v8a APK installed over it, reopened at 0:04 and played to 0:09. Android reported the expected ABI for each installation. A manual check succeeded with automatic checks still off.
+
+The original, repeat and F-Droid Binaries arm64 builds were byte-identical before signing. F-Droid reproduced the signed APK and verified signer `beac197d…feec`. Both [v0.5.0](https://github.com/evb0110/evb-folder-player/releases/tag/v0.5.0) downloads matched the signed files and SHA256SUMS. The public latest redirect, checksums and HEAD lengths matched the updater's inputs. For each APK, GitHub served the first MiB and the remainder as separate HTTP 206 responses with exact Content-Range headers. Reassembling them reproduced each signed APK. The on-device download completed too quickly to exercise a mid-transfer interruption.
+
+| APK | SHA-256 |
+| --- | --- |
+| arm64-v8a | `be7d513443a000c9b987c5222b77b3894f0e51b28dcee354cbb0d5fb86115a0e` |
+| armeabi-v7a | `9ff389f983e771c131adb664f90873d91d77791e6a28af5e6d5575706e61aff7` |
