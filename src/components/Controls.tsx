@@ -69,7 +69,7 @@ export function IconButton({ name, label, onPress, active, disabled }: IIconButt
 }
 
 interface ISegmentedProps<T extends string | number> {
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; icon?: TIcon; accessibilityLabel?: string }[];
   /** `null` when no option is selected. */
   value: T | null;
   onChange: (value: T) => void;
@@ -80,6 +80,7 @@ interface ISegmentedProps<T extends string | number> {
 
 export function Segmented<T extends string | number>({ options, value, onChange, fill, style }: ISegmentedProps<T>) {
   const s = useStyles();
+  const { colors } = useTheme();
   return (
     <View style={[s.segmented, style]}>
       {options.map(option => {
@@ -88,11 +89,15 @@ export function Segmented<T extends string | number>({ options, value, onChange,
           <Pressable
             key={option.value}
             accessibilityRole="button"
+            accessibilityLabel={option.accessibilityLabel ?? option.label}
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
             style={[s.segment, fill && s.segmentFill, selected && s.segmentSelected]}
           >
+            {option.icon ? <Icon name={option.icon} size={19} color={selected ? colors.ink : colors.muted} /> : null}
             <Text
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
               style={[s.segmentText, fill && s.segmentTextFill, selected && s.segmentTextSelected]}
               numberOfLines={1}
             >
@@ -150,7 +155,7 @@ const useStyles = createThemedStyles(colors =>
       alignItems: 'center',
       borderRadius: touch.min / 2,
     },
-    segmentFill: { flex: 1, paddingHorizontal: 2 },
+    segmentFill: { flex: 1, paddingHorizontal: 2, flexDirection: 'row', gap: 5 },
     segmentSelected: { backgroundColor: colors.mint },
     segmentText: { color: colors.muted, fontFamily: fonts.medium, fontSize: 15 },
     segmentTextFill: { fontSize: 14 },

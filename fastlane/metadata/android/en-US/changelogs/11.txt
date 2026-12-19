@@ -1,0 +1,1 @@
+Switch between Listen, Chapters and Car in one place. Car mode keeps the large controls and adds a labeled Keep screen on switch. Playback controls do less work in large libraries. Undo can return to the previous position even when you switch books or restore history before pressing play. The player shows the correct chapter while loading.

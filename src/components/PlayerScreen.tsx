@@ -7,37 +7,29 @@ import { clockTime } from '../player/format';
 import { BOOSTS, bookPlayback, sleepMinutesLeft, SLEEP_MINUTES, SPEEDS, type IBookPlayback } from '../player/playback';
 import type { TRunCommand } from '../player/usePlayer';
 import type { IBook, IStatus, ITrack } from '../player/types';
-import { IconButton, Segmented } from './Controls';
+import { Segmented } from './Controls';
 import { BookCover } from './BookCover';
 import { ChapterList } from './ChapterList';
-import { Header } from './Header';
+import { PlayerModes, type TPlayerTab, type TPlayerMode } from './PlayerModes';
 import { Icon, type TIcon } from './Icon';
 import { PlayButton, PositionSlider, Scrubber, SeekButton } from './Transport';
-
-export type TPlayerTab = 'listen' | 'chapters';
 
 /** Space kept around the cover: above it (below the tabs) and between it and the titles. */
 const COVER_PADDING = 16;
 const COVER_GAP = 16;
 
-const tabs = [
-  { value: 'listen', label: 'Listen' },
-  { value: 'chapters', label: 'Chapters' },
-] as const;
-
 interface IProps {
   book: IBook;
   status: IStatus;
   tab: TPlayerTab;
-  onTab: (tab: TPlayerTab) => void;
+  onTab: (tab: TPlayerMode) => void;
   onBack: () => void;
-  onCarMode: () => void;
   onHistory: () => void;
   onUndo: () => void;
   command: TRunCommand;
 }
 
-export function PlayerScreen({ book, status, tab, onTab, onBack, onCarMode, onHistory, onUndo, command }: IProps) {
+export function PlayerScreen({ book, status, tab, onTab, onBack, onHistory, onUndo, command }: IProps) {
   const s = useStyles();
   const playback = bookPlayback(book, status);
   const controls: ITransportActions = {
@@ -54,11 +46,7 @@ export function PlayerScreen({ book, status, tab, onTab, onBack, onCarMode, onHi
 
   return (
     <View style={s.screen}>
-      <Header
-        left={<IconButton name="back" label="Library" onPress={onBack} />}
-        center={<Segmented options={tabs} value={tab} onChange={onTab} />}
-        right={<IconButton name="car" label="Car mode" onPress={onCarMode} />}
-      />
+      <PlayerModes mode={tab} onMode={onTab} onBack={onBack} />
       {tab === 'chapters' ? (
         <>
           <ChapterList book={book} playback={playback} onChoose={chooseTrack} />
@@ -120,6 +108,47 @@ function ListenView({ book, status, playback, controls, command, onChapters, onH
   );
   const coverSize = titlesHeight && fittedCover >= 76 ? Math.floor(fittedCover) : 0;
 
+  const options = menu && (
+    <>
+      {menu === 'speed' ? (
+        <Segmented
+          fill
+          style={s.menu}
+          options={SPEEDS.map(value => ({ value, label: `${value}×` }))}
+          value={status.speed || 1}
+          onChange={speed => {
+            void command({ action: 'speed', speed });
+            setMenu(null);
+          }}
+        />
+      ) : null}
+      {menu === 'boost' ? (
+        <Segmented
+          fill
+          style={s.menu}
+          options={BOOSTS.map(value => ({ value, label: value ? `+${value} dB` : 'Off' }))}
+          value={status.boost}
+          onChange={boost => {
+            void command({ action: 'boost', boost });
+            setMenu(null);
+          }}
+        />
+      ) : null}
+      {menu === 'sleep' ? (
+        <Segmented
+          fill
+          style={s.menu}
+          options={SLEEP_MINUTES.map(value => ({ value, label: value ? `${value}m` : 'Off' }))}
+          value={sleepLeft ? null : 0}
+          onChange={minutes => {
+            void command({ action: 'sleep', minutes });
+            setMenu(null);
+          }}
+        />
+      ) : null}
+    </>
+  );
+
   const toggleMenu = (next: TMenu) => setMenu(current => (current === next ? null : next));
 
   return (
@@ -162,13 +191,18 @@ function ListenView({ book, status, playback, controls, command, onChapters, onH
       </ScrollView>
 
       <View style={[s.controls, landscape && s.controlsLandscape]}>
-        <PositionSlider
-          position={playback.position}
-          duration={playback.duration}
-          disabled={!playback.active}
-          onSeek={controls.seek}
-        />
-        <View style={s.transport}>
+        {/* In landscape the menu takes the slider slot, keeping playback and tools in reach. */}
+        {landscape && menu ? (
+          options
+        ) : (
+          <PositionSlider
+            position={playback.position}
+            duration={playback.duration}
+            disabled={!playback.active}
+            onSeek={controls.seek}
+          />
+        )}
+        <View style={[s.transport, landscape && s.transportLandscape]}>
           <SeekButton forward={false} size="regular" disabled={!playback.active} onSkip={controls.skip} />
           <PlayButton
             playing={playback.playing}
@@ -178,43 +212,8 @@ function ListenView({ book, status, playback, controls, command, onChapters, onH
           />
           <SeekButton forward size="regular" disabled={!playback.active} onSkip={controls.skip} />
         </View>
-        {menu === 'speed' ? (
-          <Segmented
-            fill
-            style={s.menu}
-            options={SPEEDS.map(value => ({ value, label: `${value}×` }))}
-            value={status.speed || 1}
-            onChange={speed => {
-              void command({ action: 'speed', speed });
-              setMenu(null);
-            }}
-          />
-        ) : null}
-        {menu === 'boost' ? (
-          <Segmented
-            fill
-            style={s.menu}
-            options={BOOSTS.map(value => ({ value, label: value ? `+${value} dB` : 'Off' }))}
-            value={status.boost}
-            onChange={boost => {
-              void command({ action: 'boost', boost });
-              setMenu(null);
-            }}
-          />
-        ) : null}
-        {menu === 'sleep' ? (
-          <Segmented
-            fill
-            style={s.menu}
-            options={SLEEP_MINUTES.map(value => ({ value, label: value ? `${value}m` : 'Off' }))}
-            value={sleepLeft ? null : 0}
-            onChange={minutes => {
-              void command({ action: 'sleep', minutes });
-              setMenu(null);
-            }}
-          />
-        ) : null}
-        <View style={s.tools}>
+        {!landscape && options}
+        <View style={[s.tools, landscape && s.toolsLandscape]}>
           <Tool
             label="Speed"
             text={`${status.speed || 1}×`}
@@ -394,6 +393,8 @@ const useStyles = createThemedStyles(colors =>
     controls: { paddingHorizontal: 20, paddingBottom: 6 },
     controlsLandscape: { flex: 1.4, justifyContent: 'center' },
     transport: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 22, paddingVertical: 10 },
+    transportLandscape: { paddingVertical: 2, gap: 14 },
+    toolsLandscape: { marginTop: 0 },
     menu: { marginTop: 6 },
     tools: { flexDirection: 'row', marginTop: 6, marginHorizontal: -12 },
     tool: { flex: 1, minHeight: 68, alignItems: 'center', justifyContent: 'center', gap: 5 },

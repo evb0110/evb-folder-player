@@ -69,24 +69,36 @@ export function parseChapterTitles(titles: string[], bookName = ''): IChapterTit
   });
 }
 
-const cache = new WeakMap<IBook, IChapterTitle[]>();
+interface IChapterIndex {
+  titles: IChapterTitle[];
+  byId: Map<string, IChapterTitle>;
+}
 
-/** Chapter names for a book's tracks, in track order. */
-export function chapterTitles(book: IBook): IChapterTitle[] {
-  let titles = cache.get(book);
-  if (!titles) {
-    titles = parseChapterTitles(
+const cache = new WeakMap<IBook, IChapterIndex>();
+
+function chapterIndex(book: IBook) {
+  let index = cache.get(book);
+  if (!index) {
+    const titles = parseChapterTitles(
       book.tracks.map(track => track.title),
       book.name,
     );
-    cache.set(book, titles);
+    const byId = new Map<string, IChapterTitle>();
+    book.tracks.forEach((track, i) => byId.set(track.id, titles[i]));
+    index = { titles, byId };
+    cache.set(book, index);
   }
-  return titles;
+  return index;
 }
 
-/** The parsed name of one track, or its raw title when the track is not in the book. */
+/** Chapter names for a book's tracks, in track order. */
+export function chapterTitles(book: IBook): IChapterTitle[] {
+  return chapterIndex(book).titles;
+}
+
+/** Look up by stable ID. A rescan can reorder chapters or remove a History entry's file. */
 export function chapterTitle(book: IBook | undefined, track: Pick<ITrack, 'id' | 'title'> | undefined): IChapterTitle {
   const raw = track?.title ?? '';
-  const index = book && track ? book.tracks.findIndex(item => item.id === track.id) : -1;
-  return index >= 0 && book ? chapterTitles(book)[index] : { title: raw, part: '', full: raw };
+  const found = book && track ? chapterIndex(book).byId.get(track.id) : undefined;
+  return found ?? { title: raw, part: '', full: raw };
 }

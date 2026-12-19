@@ -216,6 +216,18 @@ class PlaybackService : MediaSessionService() {
     if (changing || expectedPosition != null || error != null || player.playbackState == Player.STATE_IDLE) return
     point()?.let { store.save(it, reason); lastSave = SystemClock.elapsedRealtime() }
   }
+  // On a cold start the service has no playlist yet, but the library already
+  // shows a resumable point. A jump from there must also be reversible.
+  private fun checkpoint(destinationBook: String, destinationTrack: String?, restoring: Boolean = false) {
+    val previous = if (needsReload()) store.current() else point() ?: return
+    val reason = when {
+      restoring -> "Before restoring history"
+      previous.optString("bookId") != destinationBook -> "Before switching books"
+      previous.optString("trackId") != destinationTrack -> "Before changing tracks"
+      else -> return
+    }
+    if (needsReload()) store.save(previous, reason) else persist(reason)
+  }
   private fun load(target: JSONObject, trackId: String?, position: Long, play: Boolean) {
     val list = items(target)
     require(list.isNotEmpty()) { "There are no audio files in this folder." }
@@ -260,7 +272,7 @@ class PlaybackService : MediaSessionService() {
           if (book?.optString("id") == id && selected == player.currentMediaItem?.mediaId && error == null) {
             if (data.optBoolean("play", true)) player.play()
           } else {
-            persist(if (book?.optString("id") == id) "Before changing tracks" else "Before switching books")
+            checkpoint(id, selected)
             val position = if (explicitTrack == null || explicitTrack == saved?.optString("trackId")) saved?.optLong("position") ?: 0 else 0
             load(target, selected, position, data.optBoolean("play", true))
           }
@@ -289,7 +301,7 @@ class PlaybackService : MediaSessionService() {
         "restore", "undo" -> {
           val saved = if (action == "undo") store.undoPoint() ?: return else data.getJSONObject("point")
           val target = store.book(saved.getString("bookId")) ?: error("This folder is unavailable. Add it again to restore this position.")
-          if (action == "restore") persist("Before restoring history")
+          if (action == "restore") checkpoint(saved.getString("bookId"), saved.getString("trackId"), restoring = true)
           load(target, saved.getString("trackId"), saved.getLong("position"), false)
           if (action == "undo") pendingUndoId = saved.getLong("historyId")
         }
@@ -304,9 +316,11 @@ class PlaybackService : MediaSessionService() {
     } catch (failure: Exception) { notice = failure.message ?: "Playback could not continue." }
   }
   fun status(): JSONObject {
-    val current = if (expectedPosition == null && error == null) point() ?: store.current() else store.current()
+    // The in-flight point is for display only. Persist it only after STATE_READY
+    // validates the seek. On failure report the complete last good point.
+    val current = if (error == null) point(position = expectedPosition ?: player.currentPosition) ?: store.current() else store.current()
     return JSONObject(current.toString()).put("playing", player.isPlaying).put("loading", expectedPosition != null && error == null)
-      .put("position", expectedPosition ?: current.optLong("position")).put("speed", player.playbackParameters.speed.toDouble()).put("boost", boost)
+      .put("position", current.optLong("position")).put("speed", player.playbackParameters.speed.toDouble()).put("boost", boost)
       .put("sleepAt", sleepAt).put("error", notice ?: error ?: JSONObject.NULL).put("canUndo", store.undoPoint() != null)
   }
   override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session

@@ -30,10 +30,10 @@ class LibraryStore(context: Context, name: String = "folder-player.db") : SQLite
   @Synchronized fun book(id: String): JSONObject? = readableDatabase.rawQuery("SELECT data FROM books WHERE id=?", arrayOf(id)).use { if (it.moveToFirst()) JSONObject(it.getString(0)) else null }
   @Synchronized fun books(): JSONArray {
     val result = JSONArray()
-    readableDatabase.rawQuery("SELECT data FROM books ORDER BY id", null).use { cursor ->
+    readableDatabase.rawQuery("SELECT b.data, p.data FROM books b LEFT JOIN progress p ON p.book=b.id ORDER BY b.id", null).use { cursor ->
       while (cursor.moveToNext()) {
         val book = JSONObject(cursor.getString(0))
-        book.put("progress", progress(book.getString("id")))
+        if (!cursor.isNull(1)) book.put("progress", JSONObject(cursor.getString(1)))
         result.put(book)
       }
     }

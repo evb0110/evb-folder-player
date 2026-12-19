@@ -11,6 +11,7 @@ import {
   uniqueBooks,
 } from '../src/player/format.ts';
 import { bookPlayback, sleepMinutesLeft } from '../src/player/playback.ts';
+import { chapterTitle } from '../src/player/chapters.ts';
 import { importSummary } from '../src/player/importText.ts';
 import { hasLiveAlerts } from '../src/player/liveAlerts.ts';
 import type { IBook } from '../src/player/types.ts';
@@ -179,4 +180,29 @@ test('a removed folder hides what is inside it, not sibling folders that share i
   assert.ok(!isHidden('Music2/Other', removed));
   assert.ok(!isHidden('Download/Dickens - A Tale of Two Cities (Simon Vance)', removed));
   assert.ok(!isHidden('Audiobooks/Bleak House', []));
+});
+
+test('a rescan can shift or remove the saved chapter without reusing a stale title or time', () => {
+  const tracks = ['a', 'b'].map(id => ({ id, uri: id, name: id, title: id, duration: 60_000 }));
+  const original = { ...book('story'), tracks };
+  const status = {
+    playing: false,
+    loading: false,
+    speed: 1,
+    boost: 0,
+    canUndo: false,
+    bookId: original.id,
+    trackIndex: 1,
+    trackId: 'b',
+    position: 4500,
+  };
+  const entry = { id: 'b', title: 'Old title' };
+  assert.equal(chapterTitle(original, entry).title, 'b');
+  const reordered = { ...original, tracks: [{ ...tracks[1], title: 'New title' }, tracks[0]] };
+  assert.equal(bookPlayback(reordered, status).trackIndex, 0);
+  assert.equal(bookPlayback(reordered, status).position, 4500);
+  assert.equal(chapterTitle(reordered, entry).title, 'New title');
+  const remaining = { ...original, tracks: [tracks[0]] };
+  assert.equal(bookPlayback(remaining, status).position, 0);
+  assert.equal(chapterTitle(remaining, entry).title, 'Old title');
 });

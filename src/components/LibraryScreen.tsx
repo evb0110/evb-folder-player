@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { memo, useMemo, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { createThemedStyles, fonts, touch, useTheme } from '../theme';
 import { clockTime, folderChildren, isHidden, parentFolder } from '../player/format';
 import { bookPlayback } from '../player/playback';
@@ -56,8 +56,8 @@ export function LibraryScreen({
     return shown.filter(book => `${book.name} ${book.path}`.toLowerCase().includes(needle));
   }, [shown, query]);
   const browsing = mode === 'folders' && !query;
-  const folder = folderChildren(filtered, path);
-  const rows = browsing ? folder.books : filtered;
+  const folder = useMemo(() => (browsing ? folderChildren(filtered, path) : null), [browsing, filtered, path]);
+  const rows = folder?.books ?? filtered;
   const togglePanel = (next: 'add' | 'theme') => setPanel(current => (current === next ? null : next));
 
   return (
@@ -102,122 +102,140 @@ export function LibraryScreen({
           ) : null}
         </View>
       ) : null}
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-        {busy ? (
-          <View style={s.busy}>
-            <ActivityIndicator color={colors.mint} />
-            <Text style={s.busyText}>Reading folders…</Text>
-          </View>
-        ) : null}
-
-        {books.length === 0 ? (
-          <EmptyLibrary busy={busy} onImport={onImport} />
-        ) : (
+      <FlatList
+        contentContainerStyle={s.content}
+        keyboardShouldPersistTaps="handled"
+        data={rows}
+        keyExtractor={book => book.id}
+        renderItem={({ item }) => (
+          <BookRow
+            book={item}
+            status={status.bookId === item.id ? status : idle}
+            onBook={onBook}
+            onHide={editing ? onHide : undefined}
+          />
+        )}
+        ListHeaderComponent={
           <>
-            <View style={s.filters}>
-              <Segmented options={modes} value={mode} onChange={setMode} />
-              <View style={s.tools}>
-                <IconButton
-                  name="edit"
-                  label="Remove from library"
-                  active={editing}
-                  onPress={() => setEditing(current => !current)}
-                />
-                <IconButton name="refresh" label="Rescan folders" disabled={busy} onPress={() => onImport('rescan')} />
+            {busy ? (
+              <View style={s.busy}>
+                <ActivityIndicator color={colors.mint} />
+                <Text style={s.busyText}>Reading folders…</Text>
               </View>
-            </View>
-            {editing ? (
-              <View style={s.editPanel}>
-                <Text style={s.panelNote}>
-                  Tap × to remove a folder or book from this list. Its files stay on the phone, its position is kept,
-                  and rescans leave it out.
-                </Text>
-                {hidden.length ? <Text style={s.hiddenTitle}>Removed from library</Text> : null}
-                {hidden.map(path => (
-                  <View key={path} style={s.hiddenRow}>
-                    <Text style={s.hiddenPath} numberOfLines={2}>
+            ) : null}
+
+            {books.length === 0 ? (
+              <EmptyLibrary busy={busy} onImport={onImport} />
+            ) : (
+              <>
+                <View style={s.filters}>
+                  <Segmented options={modes} value={mode} onChange={setMode} />
+                  <View style={s.tools}>
+                    <IconButton
+                      name="edit"
+                      label="Remove from library"
+                      active={editing}
+                      onPress={() => setEditing(current => !current)}
+                    />
+                    <IconButton
+                      name="refresh"
+                      label="Rescan folders"
+                      disabled={busy}
+                      onPress={() => onImport('rescan')}
+                    />
+                  </View>
+                </View>
+                {editing ? (
+                  <View style={s.editPanel}>
+                    <Text style={s.panelNote}>
+                      Tap × to remove a folder or book from this list. Its files stay on the phone, its position is
+                      kept, and rescans leave it out.
+                    </Text>
+                    {hidden.length ? <Text style={s.hiddenTitle}>Removed from library</Text> : null}
+                    {hidden.map(path => (
+                      <View key={path} style={s.hiddenRow}>
+                        <Text style={s.hiddenPath} numberOfLines={2}>
+                          {path}
+                        </Text>
+                        <IconButton name="plus" label={`Show ${path} again`} onPress={() => onShow(path)} />
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+                <View style={s.search}>
+                  <Icon name="search" color={colors.subtle} size={19} />
+                  <TextInput
+                    value={query}
+                    onChangeText={setQuery}
+                    placeholder={`Search ${shown.length} ${shown.length === 1 ? 'book' : 'books'}`}
+                    placeholderTextColor={colors.subtle}
+                    style={s.searchInput}
+                    accessibilityLabel="Search library"
+                    clearButtonMode="while-editing"
+                  />
+                </View>
+
+                {browsing && path ? (
+                  <Pressable
+                    style={s.breadcrumb}
+                    onPress={() => setPath(parentFolder(path))}
+                    accessibilityRole="button"
+                    accessibilityLabel="Parent folder"
+                  >
+                    <Icon name="back" size={16} color={colors.mint} />
+                    <Text style={s.breadcrumbText} numberOfLines={2}>
                       {path}
                     </Text>
-                    <IconButton name="plus" label={`Show ${path} again`} onPress={() => onShow(path)} />
-                  </View>
-                ))}
-              </View>
-            ) : null}
-            <View style={s.search}>
-              <Icon name="search" color={colors.subtle} size={19} />
-              <TextInput
-                value={query}
-                onChangeText={setQuery}
-                placeholder={`Search ${shown.length} ${shown.length === 1 ? 'book' : 'books'}`}
-                placeholderTextColor={colors.subtle}
-                style={s.searchInput}
-                accessibilityLabel="Search library"
-                clearButtonMode="while-editing"
-              />
-            </View>
-
-            {browsing && path ? (
-              <Pressable
-                style={s.breadcrumb}
-                onPress={() => setPath(parentFolder(path))}
-                accessibilityRole="button"
-                accessibilityLabel="Parent folder"
-              >
-                <Icon name="back" size={16} color={colors.mint} />
-                <Text style={s.breadcrumbText} numberOfLines={2}>
-                  {path}
-                </Text>
-              </Pressable>
-            ) : null}
-            {browsing
-              ? folder.folders.map(child => (
-                  <Pressable
-                    key={child}
-                    style={({ pressed }) => [s.row, pressed && s.pressed]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Open folder ${child}`}
-                    onPress={() => setPath(child)}
-                  >
-                    <View style={s.folderIcon}>
-                      <Icon name="folder" color={colors.gold} />
-                    </View>
-                    <Text style={s.folderName}>{child.split('/').pop()}</Text>
-                    {editing ? (
-                      <IconButton
-                        name="close"
-                        label={`Remove ${child.split('/').pop()} from library`}
-                        onPress={() => onHide(child)}
-                      />
-                    ) : (
-                      <Icon name="next" color={colors.subtle} size={18} />
-                    )}
                   </Pressable>
-                ))
-              : null}
-            {rows.map(book => (
-              <BookRow
-                key={book.id}
-                book={book}
-                status={status}
-                onPress={() => onBook(book)}
-                onRemove={editing ? () => onHide(book.path) : undefined}
-              />
-            ))}
-            {filtered.length === 0 && query ? <Text style={s.noResults}>No books match “{query}”.</Text> : null}
-            {shown.length === 0 && !editing ? (
-              <Action label="Show removed books" onPress={() => setEditing(true)} style={s.addMore} />
-            ) : null}
-            <Action
-              icon="plus"
-              label="Add folder"
-              tone="quiet"
-              disabled={busy}
-              onPress={() => onImport('folder')}
-              style={s.addMore}
-            />
+                ) : null}
+                {folder
+                  ? folder.folders.map(child => (
+                      <Pressable
+                        key={child}
+                        style={({ pressed }) => [s.row, pressed && s.pressed]}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open folder ${child}`}
+                        onPress={() => setPath(child)}
+                      >
+                        <View style={s.folderIcon}>
+                          <Icon name="folder" color={colors.gold} />
+                        </View>
+                        <Text style={s.folderName}>{child.split('/').pop()}</Text>
+                        {editing ? (
+                          <IconButton
+                            name="close"
+                            label={`Remove ${child.split('/').pop()} from library`}
+                            onPress={() => onHide(child)}
+                          />
+                        ) : (
+                          <Icon name="next" color={colors.subtle} size={18} />
+                        )}
+                      </Pressable>
+                    ))
+                  : null}
+              </>
+            )}
           </>
-        )}
-      </ScrollView>
+        }
+        ListFooterComponent={
+          books.length ? (
+            <>
+              {filtered.length === 0 && query ? <Text style={s.noResults}>No books match “{query}”.</Text> : null}
+              {shown.length === 0 && !editing ? (
+                <Action label="Show removed books" onPress={() => setEditing(true)} style={s.addMore} />
+              ) : null}
+              <Action
+                icon="plus"
+                label="Add folder"
+                tone="quiet"
+                disabled={busy}
+                onPress={() => onImport('folder')}
+                style={s.addMore}
+              />
+            </>
+          ) : null
+        }
+      />
     </View>
   );
 }
@@ -225,12 +243,14 @@ export function LibraryScreen({
 interface IBookRowProps {
   book: IBook;
   status: IStatus;
-  onPress: () => void;
+  onBook: IProps['onBook'];
   /** Shown while editing the library. */
-  onRemove?: () => void;
+  onHide?: IProps['onHide'];
 }
 
-function BookRow({ book, status, onPress, onRemove }: IBookRowProps) {
+const idle: IStatus = { playing: false, loading: false, speed: 1, boost: 0, canUndo: false };
+
+const BookRow = memo(function BookRow({ book, status, onBook, onHide }: IBookRowProps) {
   const { colors } = useTheme();
   const s = useStyles();
   const playback = bookPlayback(book, status);
@@ -241,7 +261,7 @@ function BookRow({ book, status, onPress, onRemove }: IBookRowProps) {
     : `${chapters} ${chapters === 1 ? 'chapter' : 'chapters'}`;
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => onBook(book)}
       accessibilityRole="button"
       accessibilityLabel={`Open ${book.name}`}
       style={({ pressed }) => [s.row, pressed && s.pressed]}
@@ -256,8 +276,8 @@ function BookRow({ book, status, onPress, onRemove }: IBookRowProps) {
         </Text>
         <Text style={[s.meta, playback.active && s.activeText]}>{meta}</Text>
       </View>
-      {onRemove ? (
-        <IconButton name="close" label={`Remove ${book.name} from library`} onPress={onRemove} />
+      {onHide ? (
+        <IconButton name="close" label={`Remove ${book.name} from library`} onPress={() => onHide(book.path)} />
       ) : playback.playing ? (
         <Icon name="volume" size={20} color={colors.mint} />
       ) : (
@@ -265,7 +285,7 @@ function BookRow({ book, status, onPress, onRemove }: IBookRowProps) {
       )}
     </Pressable>
   );
-}
+});
 
 function EmptyLibrary({ busy, onImport }: { busy: boolean; onImport: (method: TImportMethod) => void }) {
   const s = useStyles();

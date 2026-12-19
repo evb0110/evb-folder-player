@@ -21,7 +21,11 @@ export interface IBookPlayback {
 export function bookPlayback(book: IBook, status: IStatus): IBookPlayback {
   const active = status.bookId === book.id;
   const saved = active ? status : (book.progress ?? undefined);
-  const savedIndex = book.tracks.findIndex(track => track.id === saved?.trackId);
+  const savedIndex = !saved?.trackId
+    ? -1
+    : saved.trackIndex !== undefined && book.tracks[saved.trackIndex]?.id === saved.trackId
+      ? saved.trackIndex
+      : book.tracks.findIndex(track => track.id === saved.trackId);
   const trackIndex = Math.max(0, savedIndex);
   const track = book.tracks[trackIndex];
   return {

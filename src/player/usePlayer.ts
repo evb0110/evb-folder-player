@@ -38,63 +38,87 @@ export function usePlayer() {
     if (mounted.current) setMessage(errorMessage(error));
   }, []);
 
+  // Apply status as soon as it arrives. A slow folder provider must never rewind
+  // the UI to the snapshot taken before a newer play, seek or pause.
+  const readStatus = useCallback(async () => {
+    const state = await player.getStatus();
+    if (mounted.current) updateStatus(state);
+  }, [updateStatus]);
+
+  const refreshHistory = useCallback(async () => {
+    try {
+      const journal = await player.getHistory();
+      if (mounted.current) setHistory(journal);
+    } catch (error) {
+      report(error);
+    }
+  }, [report]);
+
+  const refreshId = useRef(0);
   const refresh = useCallback(async () => {
+    const id = ++refreshId.current;
     const changes = hiddenChanges.current;
-    const [library, state, journal, folder, removed] = await Promise.all([
+    const [library, journal, folder, removed] = await Promise.all([
       player.getLibrary(),
-      player.getStatus(),
       player.getHistory(),
       player.getImportFolder(),
       player.getHiddenFolders(),
+      readStatus(),
     ]);
-    if (!mounted.current) return;
+    if (!mounted.current || id !== refreshId.current) return;
     setBooks(sortedBooks(uniqueBooks(library)));
-    updateStatus(state);
     setHistory(journal);
     setImportFolder(folder);
     // A removal made while this refresh was reading is newer than what it read.
     if (changes === hiddenChanges.current) setHidden(removed);
     setReady(true);
-  }, [updateStatus]);
+  }, [readStatus]);
 
   useEffect(() => {
     mounted.current = true;
     let foreground = true;
+    let polling = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
-      if (foreground) {
-        try {
-          const state = await player.getStatus();
-          if (mounted.current) updateStatus(state);
-        } catch (error) {
-          report(error);
-        }
-      }
-      if (mounted.current) timer = setTimeout(poll, POLL_MS);
+      polling = true;
+      await readStatus().catch(report);
+      polling = false;
+      if (foreground) timer = setTimeout(poll, POLL_MS);
     };
-    refresh().catch(report);
-    void poll();
+    const resume = () => {
+      foreground = true;
+      refresh().catch(report);
+      if (!polling) timer = setTimeout(poll, POLL_MS);
+    };
+    resume();
     const subscription = AppState.addEventListener('change', state => {
-      foreground = state === 'active';
-      if (foreground) refresh().catch(report);
+      if (state === 'active' && !foreground) resume();
+      else if (state !== 'active') {
+        foreground = false;
+        clearTimeout(timer);
+      }
     });
     return () => {
+      foreground = false;
       mounted.current = false;
       clearTimeout(timer);
       subscription.remove();
     };
-  }, [refresh, report, updateStatus]);
+  }, [readStatus, refresh, report]);
 
   const command = useCallback(
     async (next: TCommand) => {
       try {
         await player.command(next);
-        await refresh();
+        // Only a book change can leave new progress on an inactive book.
+        // History is refreshed when opened. Transport taps need just the live point.
+        if (next.action === 'open' || next.action === 'restore' || next.action === 'undo') await refresh();
+        else await readStatus();
       } catch (error) {
         report(error);
       }
     },
-    [refresh, report],
+    [readStatus, refresh, report],
   );
 
   const importBooks = useCallback(
@@ -107,7 +131,8 @@ export function usePlayer() {
           const count = await player.scanDevice();
           if (!count) setMessage('No indexed audio found. Try Add folder to scan an audiobook directory.');
         }
-        if (method === 'rescan') await player.rescan();
+        // A rescan commits each readable root independently, even if a later one fails.
+        if (method === 'rescan') await player.rescan().catch(report);
         if (method === 'sample') await player.addSample(await sampleBook());
         await refresh();
       } catch (error) {
@@ -172,7 +197,7 @@ export function usePlayer() {
     hideFolder,
     showFolder,
     dismissMessage,
-    refresh,
+    refreshHistory,
     command,
     importBooks,
     importAction,

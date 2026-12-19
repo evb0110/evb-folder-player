@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
@@ -15,10 +15,11 @@ import { useFonts } from 'expo-font';
 import { Frame } from './src/frame';
 import { createThemedStyles, fonts, ThemeProvider, touch, useTheme } from './src/theme';
 import { usePlayer } from './src/player/usePlayer';
-import type { IHistoryEntry } from './src/player/types';
+import type { IBook, IHistoryEntry } from './src/player/types';
 import { LibraryScreen } from './src/components/LibraryScreen';
-import { PlayerScreen, type TPlayerTab } from './src/components/PlayerScreen';
+import { PlayerScreen } from './src/components/PlayerScreen';
 import { HistoryScreen } from './src/components/HistoryScreen';
+import type { TPlayerMode, TPlayerTab } from './src/components/PlayerModes';
 import { CarMode } from './src/components/CarMode';
 import { MiniPlayer } from './src/components/MiniPlayer';
 import { Icon } from './src/components/Icon';
@@ -76,13 +77,14 @@ function PlayerApp() {
   // null follows whatever book the player has loaded.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [playerTab, setPlayerTab] = useState<TPlayerTab>('listen');
-  const [carMode, setCarMode] = useState(false);
+  const [carRequested, setCarMode] = useState(false);
   const [keepAwake, setKeepAwake] = useState(true);
   const tip = useLiveAlertsTip(status.playing);
 
   const screen = stack[stack.length - 1];
   const activeBook = model.books.find(book => book.id === status.bookId);
   const selectedBook = model.books.find(book => book.id === selectedId) ?? activeBook;
+  const carMode = carRequested && screen === 'player' && !!selectedBook;
   const open = (next: TScreen) => setStack(current => pushScreen(current, next));
   const back = () => setStack(current => (current.length > 1 ? current.slice(0, -1) : current));
 
@@ -103,12 +105,22 @@ function PlayerApp() {
     return () => subscription.remove();
   }, [carMode, stack.length]);
 
+  const selectMode = (mode: TPlayerMode) => {
+    if (mode !== 'car') setPlayerTab(mode);
+    setCarMode(mode === 'car');
+  };
   const openBook = (bookId: string | null) => {
+    if ((bookId ?? activeBook?.id) !== selectedBook?.id) setPlayerTab('listen');
     setSelectedId(bookId);
     open('player');
   };
+  const selectBook = useCallback((book: IBook) => {
+    setSelectedId(book.id);
+    setPlayerTab('listen');
+    setStack(current => pushScreen(current, 'player'));
+  }, []);
   const openHistory = () => {
-    void model.refresh();
+    void model.refreshHistory();
     open('history');
   };
   const undo = () => {
@@ -127,7 +139,7 @@ function PlayerApp() {
   return (
     <SafeAreaView style={[s.safe, phone && s.desktop]} edges={['top', 'bottom', 'left', 'right']}>
       <StatusBar style={dark ? 'light' : 'dark'} />
-      <Frame style={[s.app, carMode && s.carApp, phone && [s.phone, phone]]}>
+      <Frame style={[s.app, phone && [s.phone, phone]]}>
         {error ? <ErrorBanner text={error} onDismiss={model.message ? model.dismissMessage : undefined} /> : null}
         {status.import && !carMode ? (
           <ImportBanner
@@ -146,7 +158,7 @@ function PlayerApp() {
         ) : null}
         <View style={s.main}>
           {/* Car mode covers the player instead of replacing it, so the chapter list keeps its place. */}
-          <View style={s.main} aria-hidden={carMode}>
+          <View style={s.main} aria-hidden={carMode} pointerEvents={carMode ? 'none' : 'auto'}>
             {screen === 'library' || (screen === 'player' && !selectedBook) ? (
               <LibraryScreen
                 books={model.books}
@@ -155,7 +167,7 @@ function PlayerApp() {
                 busy={model.busy}
                 importFolder={model.importFolder}
                 onImport={method => void model.importBooks(method)}
-                onBook={book => openBook(book.id)}
+                onBook={selectBook}
                 onHide={model.hideFolder}
                 onShow={model.showFolder}
                 onHistory={openHistory}
@@ -167,9 +179,8 @@ function PlayerApp() {
                 book={selectedBook}
                 status={status}
                 tab={playerTab}
-                onTab={setPlayerTab}
+                onTab={selectMode}
                 onBack={back}
-                onCarMode={() => setCarMode(true)}
                 onHistory={openHistory}
                 onUndo={undo}
                 command={command}
@@ -192,6 +203,7 @@ function PlayerApp() {
               status={status}
               keepAwake={keepAwake}
               onKeepAwake={setKeepAwake}
+              onMode={selectMode}
               onExit={() => setCarMode(false)}
               onUndo={undo}
               command={command}
@@ -259,9 +271,8 @@ const useStyles = createThemedStyles(colors =>
       alignSelf: 'center',
       backgroundColor: colors.bg,
       // A phone uses its whole screen in either orientation; only a wide browser needs a column.
-      ...(Platform.OS === 'web' ? { maxWidth: 620, boxShadow: '0 0 100px #00000030' } : {}),
+      ...(Platform.OS === 'web' ? { maxWidth: 1100, boxShadow: '0 0 100px #00000030' } : {}),
     },
-    carApp: Platform.OS === 'web' ? { maxWidth: 1100 } : {},
     desktop: { justifyContent: 'center' },
     phone: {
       flexGrow: 0,

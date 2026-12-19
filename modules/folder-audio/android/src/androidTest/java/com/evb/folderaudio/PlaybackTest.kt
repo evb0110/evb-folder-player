@@ -75,7 +75,40 @@ class PlaybackTest {
     await("service shutdown") { PlaybackService.instance == null }
     store.close()
   }
+  @Test fun switchingBooksBeforeFirstPlayCanBeUndone() {
+    command("open", JSONObject().put("bookId", "second").put("play", false))
+    await("second ready") { status().optString("bookId") == "second" && !status().optBoolean("loading") }
+    assertEquals("book", store.undoPoint()?.optString("bookId"))
+    command("undo")
+    await("original paused position") {
+      val state = status()
+      !state.optBoolean("loading") && state.optString("bookId") == "book" && state.optLong("position") == 12000L
+    }
+  }
+  @Test fun restoringHistoryBeforeFirstPlayKeepsThePreviousPosition() {
+    command("restore", JSONObject().put("point", point(position = 31000)))
+    await("history restored") { !status().optBoolean("loading", true) && status().optLong("position") == 31000L }
+    assertEquals(12000L, store.undoPoint()?.getLong("position"))
+  }
+  @Test fun loadingAnotherChapterReportsItsOwnIdentityAndLeavesTheSaveIntact() {
+    command("toggle")
+    await("first chapter") { status().optBoolean("playing") }
+    command("pause")
+    main {
+      val service = PlaybackService.instance!!
+      service.command("open", JSONObject().put("bookId", "second").put("trackId", "track-2").put("play", false))
+      val loading = service.status()
+      assertTrue(loading.getBoolean("loading"))
+      assertEquals("second", loading.getString("bookId"))
+      assertEquals("track-2", loading.getString("trackId"))
+      assertEquals("book", store.current().getString("bookId"))
+    }
+  }
   @Test fun journalSurvivesDatabaseReopenAndRescan() {
+    val library = store.books()
+    assertEquals(2, library.length())
+    assertEquals(12000L, library.getJSONObject(0).getJSONObject("progress").getLong("position"))
+    assertFalse(library.getJSONObject(1).has("progress"))
     store.save(point(position = 28000), "Before jump")
     store.save(point(position = 4000))
     store.save(point("second", 21000))

@@ -24,7 +24,7 @@ for abi in $abis; do
   jobs+=("$abi")
 done
 [[ -n "${jobs[0]:-}" ]] || { echo 'At least one ABI is required' >&2; exit 1; }
-image='registry.gitlab.com/fdroid/fdroidserver@sha256:9cb68105642ca4e7b295f0ceab10f069f5b3247dc18fa7c36046e9d81aa469a8'
+image='registry.gitlab.com/fdroid/fdroidserver@sha256:dee12d536b891127ee984a699ce6542486f652b740f9f8ed56a9fa5b9c8a2bf2'
 if $release; then
   [[ -z "${FOLDER_PLAYER_UPSTREAM_APK:-}" && -z "${FOLDER_PLAYER_ABIS:-}" ]] || {
     echo '--release requires both ABIs and manages upstream verification itself' >&2; exit 1;
