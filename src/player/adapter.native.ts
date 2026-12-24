@@ -1,6 +1,7 @@
 import { requireNativeModule } from 'expo-modules-core';
 import { PermissionsAndroid, Platform } from 'react-native';
-import type { IBook, IHistoryEntry, IPlayerAdapter, IStatus } from './types';
+import { defaultCarMode } from './carMode';
+import type { IBook, ICarMode, IHistoryEntry, IPlayerAdapter, IStatus } from './types';
 
 /** The Kotlin module exchanges JSON strings to keep the bridge surface small. */
 interface INativeAudio {
@@ -18,6 +19,8 @@ interface INativeAudio {
   openDownloads(): Promise<void>;
   isTipDismissed(id: string): Promise<boolean>;
   dismissTip(id: string): Promise<void>;
+  getCarMode(): Promise<string>;
+  setCarMode(value: string): Promise<void>;
   getHiddenFolders(): Promise<string>;
   setHiddenFolders(paths: string): Promise<void>;
 }
@@ -61,6 +64,10 @@ export const player: IPlayerAdapter = {
   openDownloads: () => native.openDownloads(),
   isTipDismissed: id => native.isTipDismissed(id),
   dismissTip: id => native.dismissTip(id),
+  async getCarMode() {
+    return { ...defaultCarMode, ...(JSON.parse(await native.getCarMode()) as Partial<ICarMode>) };
+  },
+  setCarMode: value => native.setCarMode(JSON.stringify(value)),
   async getHiddenFolders() {
     return JSON.parse(await native.getHiddenFolders()) as string[];
   },

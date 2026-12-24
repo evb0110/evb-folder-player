@@ -14,8 +14,8 @@ Binaries:
   https://github.com/evb0110/evb-folder-player/releases/download/v%v/EVB-Folder-Player-%v-arm64-v8a.apk
 
 Builds:
-  - versionName: 0.5.0
-    versionCode: 12
+  - versionName: 0.5.1
+    versionCode: 13
     commit: 1308f566e5f3b8e087b9f0c6c1e77441da9caa34
     sudo:
       - apt-get update
@@ -67,5 +67,5 @@ AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
 UpdateCheckName: Ignore
 UpdateCheckData: app.json|"versionCode":\s*(\d+)|.|"version":\s*"([^"]+)"
-CurrentVersion: 0.5.0
-CurrentVersionCode: 12
+CurrentVersion: 0.5.1
+CurrentVersionCode: 13

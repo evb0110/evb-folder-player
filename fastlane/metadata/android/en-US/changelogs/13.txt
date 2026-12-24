@@ -1,0 +1,1 @@
+Car mode stays on until you leave it. Reopening the app after a long pause no longer switches back to the regular player. The Keep screen on choice is saved too.

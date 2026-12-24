@@ -32,6 +32,9 @@ class FolderAudioModule : Module() {
     // A tip the user closed stays closed.
     AsyncFunction("isTipDismissed") { id: String -> store.read("tip.$id") == "dismissed" }
     AsyncFunction("dismissTip") { id: String -> store.write("tip.$id", "dismissed") }
+    // Android closes an idle app at any time. Reopening it returns to the car controls the listener left on.
+    AsyncFunction("getCarMode") { store.read("carMode", "{}") }
+    AsyncFunction("setCarMode") { value: String -> store.write("carMode", JSONObject(value).toString()) }
     // Paths removed from the library list. Their files and positions stay, and rescans keep them hidden.
     AsyncFunction("getHiddenFolders") { store.read("hiddenFolders", "[]") }
     AsyncFunction("setHiddenFolders") { paths: String -> store.write("hiddenFolders", JSONArray(paths).toString()) }

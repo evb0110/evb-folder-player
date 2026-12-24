@@ -73,6 +73,12 @@ export type TCommand =
   | { action: 'boost'; boost: number }
   | { action: 'sleep'; minutes: number };
 
+/** Kept across restarts, because Android closes an idle app without telling the listener. */
+export interface ICarMode {
+  on: boolean;
+  keepAwake: boolean;
+}
+
 export interface IPlayerAdapter {
   getLibrary(): Promise<IBook[]>;
   getStatus(): Promise<IStatus>;
@@ -89,6 +95,8 @@ export interface IPlayerAdapter {
   openDownloads(): Promise<void>;
   isTipDismissed(id: string): Promise<boolean>;
   dismissTip(id: string): Promise<void>;
+  getCarMode(): Promise<ICarMode>;
+  setCarMode(value: ICarMode): Promise<void>;
   /** Paths of folders and books removed from the library list. Their files and positions stay. */
   getHiddenFolders(): Promise<string[]>;
   setHiddenFolders(paths: string[]): Promise<void>;

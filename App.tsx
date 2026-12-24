@@ -15,7 +15,7 @@ import { useFonts } from 'expo-font';
 import { Frame } from './src/frame';
 import { createThemedStyles, fonts, ThemeProvider, touch, useTheme } from './src/theme';
 import { usePlayer } from './src/player/usePlayer';
-import type { IBook, IHistoryEntry } from './src/player/types';
+import type { IBook, ICarMode, IHistoryEntry } from './src/player/types';
 import { LibraryScreen } from './src/components/LibraryScreen';
 import { PlayerScreen } from './src/components/PlayerScreen';
 import { HistoryScreen } from './src/components/HistoryScreen';
@@ -26,6 +26,7 @@ import { Icon } from './src/components/Icon';
 import { ImportBanner } from './src/components/ImportBanner';
 import { TipBanner } from './src/components/TipBanner';
 import { player } from './src/player/adapter';
+import { defaultCarMode } from './src/player/carMode';
 import { hasLiveAlerts, liveAlertsTip } from './src/player/liveAlerts';
 
 type TScreen = 'library' | 'player' | 'history';
@@ -61,6 +62,27 @@ function useLiveAlertsTip(playing: boolean) {
   return { visible: pending && played, dismiss };
 }
 
+/** The car controls stay on until the listener leaves them, even if Android closes the app in between. */
+function useCarMode() {
+  const [loaded, setLoaded] = useState(false);
+  const [saved, setSaved] = useState(defaultCarMode);
+  useEffect(() => {
+    player
+      .getCarMode()
+      .then(setSaved, () => {})
+      .finally(() => setLoaded(true));
+  }, []);
+  const updateCar = useCallback(
+    (change: Partial<ICarMode>) => {
+      const next = { ...saved, ...change };
+      setSaved(next);
+      void player.setCarMode(next);
+    },
+    [saved],
+  );
+  return { car: { ...saved, loaded }, updateCar };
+}
+
 /** Opening a screen already in the stack returns to it instead of stacking a duplicate. */
 function pushScreen(stack: TScreen[], screen: TScreen) {
   const index = stack.indexOf(screen);
@@ -77,37 +99,36 @@ function PlayerApp() {
   // null follows whatever book the player has loaded.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [playerTab, setPlayerTab] = useState<TPlayerTab>('listen');
-  const [carRequested, setCarMode] = useState(false);
-  const [keepAwake, setKeepAwake] = useState(true);
+  const { car, updateCar } = useCarMode();
   const tip = useLiveAlertsTip(status.playing);
 
   const screen = stack[stack.length - 1];
   const activeBook = model.books.find(book => book.id === status.bookId);
   const selectedBook = model.books.find(book => book.id === selectedId) ?? activeBook;
-  const carMode = carRequested && screen === 'player' && !!selectedBook;
+  const carMode = car.on && screen === 'player' && !!selectedBook;
   const open = (next: TScreen) => setStack(current => pushScreen(current, next));
   const back = () => setStack(current => (current.length > 1 ? current.slice(0, -1) : current));
 
   // Resume where the listener left off: once the library loads, start in the player if a book is in progress.
   const [launched, setLaunched] = useState(false);
-  if (model.ready && !launched) {
+  if (model.ready && car.loaded && !launched) {
     setLaunched(true);
     if (activeBook) setStack(['library', 'player']);
   }
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (carMode) setCarMode(false);
+      if (carMode) updateCar({ on: false });
       else if (stack.length > 1) setStack(current => current.slice(0, -1));
       else return false;
       return true;
     });
     return () => subscription.remove();
-  }, [carMode, stack.length]);
+  }, [carMode, stack.length, updateCar]);
 
   const selectMode = (mode: TPlayerMode) => {
     if (mode !== 'car') setPlayerTab(mode);
-    setCarMode(mode === 'car');
+    updateCar({ on: mode === 'car' });
   };
   const openBook = (bookId: string | null) => {
     if ((bookId ?? activeBook?.id) !== selectedBook?.id) setPlayerTab('listen');
@@ -201,10 +222,10 @@ function PlayerApp() {
             <CarMode
               book={selectedBook}
               status={status}
-              keepAwake={keepAwake}
-              onKeepAwake={setKeepAwake}
+              keepAwake={car.keepAwake}
+              onKeepAwake={keepAwake => updateCar({ keepAwake })}
               onMode={selectMode}
-              onExit={() => setCarMode(false)}
+              onExit={() => updateCar({ on: false })}
               onUndo={undo}
               command={command}
             />

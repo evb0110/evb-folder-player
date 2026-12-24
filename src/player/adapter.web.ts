@@ -1,7 +1,8 @@
 // Browser preview of the Android player. It mirrors the native checkpoint and history rules
 // with an HTMLAudioElement and localStorage so the UI can be exercised without a device.
+import { defaultCarMode } from './carMode';
 import { SKIP_MS } from './playback';
-import type { IBook, IHistoryEntry, IPlayerAdapter, IPoint, IStatus, TCommand } from './types';
+import type { IBook, ICarMode, IHistoryEntry, IPlayerAdapter, IPoint, IStatus, TCommand } from './types';
 
 interface IWebData {
   books: IBook[];
@@ -292,6 +293,13 @@ export const player: IPlayerAdapter = {
   },
   async dismissTip(id) {
     localStorage.setItem(`folder-player-tip-${id}`, 'dismissed');
+  },
+  async getCarMode() {
+    const saved = JSON.parse(localStorage.getItem('folder-player-car-mode') || '{}') as Partial<ICarMode>;
+    return { ...defaultCarMode, ...saved };
+  },
+  async setCarMode(value) {
+    localStorage.setItem('folder-player-car-mode', JSON.stringify(value));
   },
   async getHiddenFolders() {
     return JSON.parse(localStorage.getItem('folder-player-hidden-folders') || '[]') as string[];
