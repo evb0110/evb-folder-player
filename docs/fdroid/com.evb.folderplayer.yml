@@ -16,7 +16,7 @@ Binaries:
 Builds:
   - versionName: 0.5.1
     versionCode: 13
-    commit: 1308f566e5f3b8e087b9f0c6c1e77441da9caa34
+    commit: 4719314d83f97ab01033b41fd41dbcd44381b13d
     sudo:
       - apt-get update
       - apt-get install -y openjdk-21-jdk-headless nodejs npm

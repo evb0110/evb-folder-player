@@ -135,3 +135,16 @@ The original, repeat and F-Droid Binaries arm64 builds were byte-identical befor
 | --- | --- |
 | arm64-v8a | `be7d513443a000c9b987c5222b77b3894f0e51b28dcee354cbb0d5fb86115a0e` |
 | armeabi-v7a | `9ff389f983e771c131adb664f90873d91d77791e6a28af5e6d5575706e61aff7` |
+
+# Car mode after an idle restart, 25 December 2026
+
+Car mode and Keep screen on were held only in React state, so they were lost whenever Android closed the idle app. On an Android 16 (API 36) emulator with the published 0.5.0, Car was on with the sample paused at 0:38. After the background process was killed, reopening the app showed Listen at 0:38. Version 0.5.1 stores both choices in the app database and waits for them before it opens the current book.
+
+The signed 0.5.1 (13) arm64 APK installed over that 0.5.0 and kept the sample at 0:38. After `am kill` in the background, the app reopened in Car at 0:38 with Keep screen on still off. Three further rounds gave the same result. Leaving Car with Android Back, the Listen tab or the back arrow was also remembered after a kill. A recording of a cold start went from the splash screen to Car without showing Listen. The crash log had no entries for the app. TypeScript, lint, formatting and 14 JavaScript tests passed. The Android instrumentation tests were not rerun, and 0.5.1 was not tested on a physical phone.
+
+The published [v0.5.1](https://github.com/evb0110/evb-folder-player/releases/tag/v0.5.1) APKs were built on BGK from 4719314. The original, repeat and F-Droid Binaries arm64 builds were byte-identical before signing, and F-Droid verified the signed APK. Both public downloads match SHA256SUMS, and the latest redirect and lengths match the updater's inputs.
+
+| APK | SHA-256 |
+| --- | --- |
+| arm64-v8a | `3d39cead219036614ea7089b167c733d8a35051d356725f12164f6b8c032906d` |
+| armeabi-v7a | `ceb05ddf6cebb1042a1c01ad50cb9fd8a11f252df2e3abb70e555567dcd08287` |
