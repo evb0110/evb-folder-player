@@ -3,8 +3,8 @@
 Public APKs are F-Droid Linux builds signed separately on the Mac. `scripts/build-android.sh` is for quick local builds and must not supply release assets. Both ABIs share the application ID `com.evb.folderplayer`, one increasing versionCode and the existing signing key.
 
 1. Bump `expo.version`, `expo.android.versionCode`, the package version and lockfile together. Update the version fields in `docs/fdroid/com.evb.folderplayer.yml` and add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. Review listing text, privacy policy and screenshots.
-2. Run `npm ci` and `npm run check`, then commit the reviewed app changes. Read `~/fleet-hosts.md` and verify `fleet-host check bgk`.
-3. Run the complete build and verification flow on the Mac, referencing the existing credentials in place:
+2. Run `npm ci` and `npm run check`, then commit the reviewed app changes. GitHub Actions runs the checks on pushes to master and on pull requests.
+3. Use the [GitHub Actions build](#github-actions-build) below or the Mac orchestration script. For the latter, read `~/fleet-hosts.md`, verify `fleet-host check bgk` and run the following with the existing credentials in place.
 
    ```sh
    RELEASE_REF=HEAD # or a reviewed tag / commit
@@ -47,6 +47,58 @@ Public APKs are F-Droid Linux builds signed separately on the Mac. `scripts/buil
    ```
 
 7. Follow [store-submissions.md](store-submissions.md). F-Droid's Binaries URL points to the signed arm64 GitHub asset. Once accepted, IzzyOnDroid pulls the GitHub APK, and F-Droid rebuilds new tags and publishes the verified upstream APK with the developer signature. After acceptance F-Droid's own metadata drives its builds. Monitor both stores; a GitHub release does not mean store publication.
+
+## GitHub Actions build
+
+The manual **CI** workflow uses the same pinned Linux container, recipe and scanners as the Mac orchestration script. The checks, unsigned builds and comparison have read-only access. GitHub limits draft downloads to writers, so only the manual verification job on master requests `contents: write`. It reads the draft matching the exact tag and commit, checks the asset digest and passes the APK into the container. The signing key stays on the Mac. Each run retains unsigned APKs and verification logs for seven days.
+
+1. Push the reviewed commit to master and run `gh workflow run ci.yml --ref master` with **Verify the signed ARM64 APK** unchecked. Wait for the checks, both ARM builds, the separate ARM64 rebuild and the byte comparison. Use the ID from the run URL as `RUN_ID`. Check that the run succeeded at the exact source revision before signing.
+
+   ```sh
+   set -eu
+   RELEASE_COMMIT=$(git rev-parse HEAD)
+   VERSION=$(node -p 'require("./app.json").expo.version')
+   RELEASE_DIR="$PWD/dist/android/release-$VERSION"
+   UNSIGNED="$RELEASE_DIR/unsigned"
+   test ! -e "$RELEASE_DIR"
+   test "$(gh run view "$RUN_ID" --json headSha,conclusion --jq 'select(.conclusion=="success") | .headSha')" = "$RELEASE_COMMIT"
+   gh run download "$RUN_ID" --dir "$UNSIGNED"
+   for job in arm64-v8a armeabi-v7a repeat-arm64-v8a; do
+     test "$(cat "$UNSIGNED/$job/commit.txt")" = "$RELEASE_COMMIT"
+     (cd "$UNSIGNED/$job" && shasum -a 256 -c SHA256SUMS)
+   done
+   cmp "$UNSIGNED/arm64-v8a/unsigned.apk" "$UNSIGNED/repeat-arm64-v8a/unsigned.apk"
+   for abi in arm64-v8a armeabi-v7a; do
+     ln "$UNSIGNED/$abi/unsigned.apk" "$UNSIGNED/EVB-Folder-Player-$VERSION-$abi-unsigned.apk"
+   done
+   npm run sign:android:release -- "$UNSIGNED" "$RELEASE_DIR" "$RELEASE_COMMIT"
+   ```
+
+2. Prepare the release notes and stage both signed APKs and checksums in an unpublished draft. Dispatch CI again on the same revision, this time with draft verification enabled. The runner downloads only the reference APK from this repository and checks it against a fresh F-Droid Binaries build.
+
+   ```sh
+   set -eu
+   gh release create "v$VERSION" --draft --target "$RELEASE_COMMIT" --title "EVB Folder Player $VERSION" --notes-file .devkit/release-notes.md "$RELEASE_DIR"/*.apk "$RELEASE_DIR/SHA256SUMS"
+   gh workflow run ci.yml --ref master -f verify_draft=true
+   ```
+
+3. Check the verification run's SHA and successful conclusion, then use its ID as `VERIFY_ID`. The runner compares the signed reference byte for byte before reporting its digest. The signed APK is excluded from public workflow artifacts.
+
+   ```sh
+   set -eu
+   VERIFY="$RELEASE_DIR/binaries-verification/arm64-v8a"
+   test "$(gh run view "$VERIFY_ID" --json headSha,conclusion --jq 'select(.conclusion=="success") | .headSha')" = "$RELEASE_COMMIT"
+   gh run download "$VERIFY_ID" --name verify --dir "$VERIFY"
+   test "$(cat "$VERIFY/commit.txt")" = "$RELEASE_COMMIT"
+   (cd "$VERIFY" && shasum -a 256 -c SHA256SUMS)
+   cmp "$UNSIGNED/arm64-v8a/unsigned.apk" "$VERIFY/unsigned.apk"
+   test "$(cut -d ' ' -f 1 "$VERIFY/verified-upstream.sha256")" = "$(shasum -a 256 "$RELEASE_DIR/EVB-Folder-Player-$VERSION-arm64-v8a.apk" | cut -d ' ' -f 1)"
+   grep -F 'compared built binary to supplied reference binary successfully' "$VERIFY/fdroid-build.log"
+   grep -F 'supplied reference binary has allowed signer beac197d53b5f35d548f8e3b4050a306b30d233cd235830e2d92b1f62183feec' "$VERIFY/fdroid-build.log"
+   (cd "$RELEASE_DIR" && shasum -a 256 -c SHA256SUMS)
+   ```
+
+Stop on any failed command or discrepancy. Continue at step 4 of the checklist. In step 5, after pushing the annotated tag, publish the checked draft with `gh release edit "v$VERSION" --verify-tag --draft=false --latest`. Use the same public download, upgrade and metadata checks.
 
 ## Manual fallback
 

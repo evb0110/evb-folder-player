@@ -148,3 +148,26 @@ The published [v0.5.1](https://github.com/evb0110/evb-folder-player/releases/tag
 | --- | --- |
 | arm64-v8a | `3d39cead219036614ea7089b167c733d8a35051d356725f12164f6b8c032906d` |
 | armeabi-v7a | `ceb05ddf6cebb1042a1c01ad50cb9fd8a11f252df2e3abb70e555567dcd08287` |
+
+# Cold launch, playback and updates, 28 December 2026
+
+The Android 16 ARM64 emulator used a 31-minute mono 44.1 kHz VBR MP3 made from the bundled spoken sample and imported with Android’s folder picker. With 0.5.1 a cold launch into Car briefly displayed an empty Library. Pressing Play and Pause dimmed the entire button. On a short chapter the spinner replaced the icon and the position bar lost its saved time while the player prepared. The regression test reproduced a 49,000 ms duration dropping to zero.
+
+The signed 0.5.2 (14) APK installed over 0.5.1 and reopened in Car at 23:15 with Keep screen on and Undo available. The first app view already showed the title, progress and remaining time. After Android’s launch animation, all 48 recorded frames kept the progress bar, remaining time and button color through three Play/Pause pairs, including four 230 ms holds. Only the symbol changed on the button. Forward moved 23:22 to 23:42 and Undo restored 23:22. Listen reopened at 23:22, and a separate cold start with the short sample in light mode kept the timeline visible at 0:36. A fresh installation opened the empty Library with automatic checks off.
+
+The app passed type checking, lint, formatting, 14 JavaScript tests, 23 JVM tests and 22 Android instrumentation tests. The cold resume test now keeps the saved duration and allows Pause before the first sample. Tests also reproduced and corrected installation being blocked after a failed load or the end of a book. The landing page passed five tests, type checking and a production build.
+
+The audio path uses Media3 speech attributes, audio focus and pause on output disconnection. At normal speed with Boost off there is no app loudness effect. With a quiet FLAC passage, Android’s Visualizer measured a change from −6492 to −5293 millibels at +12 dB, a gain of 11.99 dB. Only the test package needed microphone permission. This measures the emulator audio session. The OPPO Find X7 Ultra, Galaxy Buds3 Pro and Bluetooth output were unavailable.
+
+To test the next update before publication, a release-signed build of the changed app used the lower version code 12. Opting in surfaced the real 0.5.1 release in Car. Later, Skip this version and a manual check worked. During playback the offer allowed a download only. Leaving Settings during the transfer kept the installer closed. With the app idle and installation permitted, Update now downloaded and verified the APK and opened Android’s confirmation. The installed 0.5.1 matched its public SHA-256 and retained the sample at 0:35.
+
+On the signed public 0.5.1 build, Library → Settings → Check for updates offered 0.5.2. Download worked with notifications denied. Install update opened Android’s per-app installation permission. After allowing the source, returning and tapping Install update again, Android asked for confirmation. The installed APK matched the signed ARM64 release byte for byte. The imported folder reopened paused at 23:34. History, the 23:14 bookmark, Dark theme and the automatic-check preference survived. Restoring that bookmark, playing and pausing advanced to 23:15. A cold launch reopened in Car there. The ARM64 emulator logged no app crash.
+
+[GitHub Actions](https://github.com/evb0110/evb-folder-player/actions/runs/52306515256) built the [v0.5.2 release](https://github.com/evb0110/evb-folder-player/releases/tag/v0.5.2) from 38dab4b. The original, repeat and [F-Droid Binaries](https://github.com/evb0110/evb-folder-player/actions/runs/52306520046) ARM64 builds produced identical unsigned bytes. The verifier accepted the signed reference and the existing certificate. The Mac signed both architectures. The GitHub latest redirect, checksums, lengths, two-part range downloads and all three production website downloads matched the release.
+
+The 32-bit APK passed build, scan, signer and package checks. Its 16 native libraries were byte-identical to those in 0.5.1 and had the expected 32-bit ARM architecture. An Android 11 x86 emulator with ARM translation could not start the previous public 32-bit build because the native loader searched the x86 directory. Runtime playback on 32-bit ARM remains untested for this release.
+
+| APK | SHA-256 |
+| --- | --- |
+| arm64-v8a | `c5f4021dc1d52ae7432176b3c6159e99077602fef0ef0f76a76ab29e4820aff5` |
+| armeabi-v7a | `678d024f61247ec2f06e8e395b0dfc3a5d8b89a23f9f9674d60fe578f693985e` |

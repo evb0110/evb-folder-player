@@ -2,7 +2,7 @@
 
 | Store | Status | Account needed | Where |
 | --- | --- | --- | --- |
-| GitHub Releases | Published, [v0.5.1](https://github.com/evb0110/evb-folder-player/releases/tag/v0.5.1) | none | <https://github.com/evb0110/evb-folder-player/releases> |
+| GitHub Releases | Published, [v0.5.2](https://github.com/evb0110/evb-folder-player/releases/tag/v0.5.2) | none | <https://github.com/evb0110/evb-folder-player/releases> |
 | IzzyOnDroid | Not submitted; current AI policy conflicts with generated app code | Codeberg | <https://izzyondroid.org/docs/general/AppInclusionPolicy/#ai-policy> |
 | F-Droid | Published since October 16, 2026; new tags are added by F-Droid's update bot | none for updates | <https://f-droid.org/packages/com.evb.folderplayer/> |
 
@@ -32,13 +32,13 @@ The current [AI policy](https://izzyondroid.org/docs/general/AppInclusionPolicy/
 
   No accounts, ads, analytics or tracking. Network access is for optional GitHub updates. Automatic checks are off by default.
 
-  Releases on GitHub carry two APKs: EVB-Folder-Player-<version>-arm64-v8a.apk and EVB-Folder-Player-<version>-armeabi-v7a.apk (same versionCode and signing key). Please track whichever ABI you prefer. For 0.5.1, arm64-v8a is 28.7 MB (28,701,693 bytes) and armeabi-v7a is 23.5 MB (23,524,381 bytes).
+  Releases on GitHub carry two APKs: EVB-Folder-Player-<version>-arm64-v8a.apk and EVB-Folder-Player-<version>-armeabi-v7a.apk (same versionCode and signing key). Please track whichever ABI you prefer. For 0.5.2, arm64-v8a is 28.7 MB (28,722,173 bytes) and armeabi-v7a is 23.5 MB (23,544,861 bytes).
   ```
 
 - **Build instructions:**
 
   ```text
-  Published APKs use scripts/build-release-android.sh <tag-or-commit>, which runs the repository's F-Droid recipe in the buildserver-trixie Linux container on BGK. Each architecture is built in a fresh container. scripts/sign-release-android.mjs signs the unsigned outputs on macOS with the existing developer key. Credentials never leave the Mac. See docs/release.md for the complete flow. scripts/build-android.sh remains available for quick local builds.
+  Published APKs use scripts/build-release-android.sh to run the repository’s F-Droid recipe in the buildserver-trixie Linux container on GitHub Actions or a Linux build host. Each architecture is built in a fresh container. scripts/sign-release-android.mjs signs the unsigned outputs on macOS with the existing developer key. Credentials never leave the Mac. See docs/release.md for the complete flow. scripts/build-android.sh remains available for quick local builds.
   ```
 
 - **Assistance Level:** `Dominant – Most code or content was "AI"-generated`. Change this if it doesn't match how you see it.
@@ -51,7 +51,7 @@ The current [AI policy](https://izzyondroid.org/docs/general/AppInclusionPolicy/
 
 ## F-Droid
 
-On 20 December 2026 the F-Droid package API listed 0.3.7 (10) as the suggested version. On 25 December GitHub has 0.5.1 (13). The signed arm64 APK passed local F-Droid Binaries verification. The update bot handles new tags automatically.
+On 28 December 2026 the F-Droid package API suggested 0.5.0 (12). GitHub has 0.5.2 (14). The signed arm64 APK passed F-Droid Binaries verification in GitHub Actions. The F-Droid update bot handles new tags automatically.
 
 ### Original submission history
 
