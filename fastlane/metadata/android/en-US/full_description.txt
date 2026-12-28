@@ -16,4 +16,4 @@ Playback continues in the background. Pause, resume, or jump 20 seconds back or 
 
 The app stores its library and listening history only on your device. Clearing app storage or uninstalling removes that data, leaving your original audio files untouched.
 
-Optional update checks are off by default. Library → Settings → App updates lets you check GitHub, download a verified APK and confirm installation in Android. Direct downloads bypass F-Droid’s checks. You can keep using F-Droid instead.
+Automatic update checks are off by default. Turn them on in Library → Settings → App updates for an Update button in the player, including Car mode. The app can download and verify an update from GitHub for you to confirm in Android. Direct downloads bypass F-Droid’s checks. You can keep using F-Droid instead.

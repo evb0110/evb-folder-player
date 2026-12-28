@@ -99,6 +99,38 @@ class PlaybackTest {
     await("history restored") { !status().optBoolean("loading", true) && status().optLong("position") == 31000L }
     assertEquals(12000L, store.undoPoint()?.getLong("position"))
   }
+  @Test fun coldResumeKeepsTheKnownDurationAndCanBePausedBeforeTheFirstSample() {
+    // A folder picked through Android has no duration until Media3 has played it once.
+    val folder = book().put("tracks", JSONArray().put(track(1).put("duration", 0)).put(track(2).put("duration", 0)))
+    store.replaceRoot("test", listOf(folder))
+    command("bookmark")
+    await("empty service") { PlaybackService.instance != null }
+    main {
+      // Inspect before the looper can deliver STATE_READY, even on a fast device.
+      val service = PlaybackService.instance!!
+      service.command("toggle", JSONObject())
+      val opening = service.status()
+      assertTrue(opening.getBoolean("loading"))
+      assertEquals(12000L, opening.getLong("position"))
+      assertEquals(49000L, opening.getLong("duration"))
+      assertTrue(opening.getBoolean("canPause"))
+      assertTrue(service.busyForUpdate())
+      service.command("toggle", JSONObject())
+      assertFalse(service.status().getBoolean("canPause"))
+      assertTrue(service.busyForUpdate())
+    }
+    await("paused after preparation") { !status().optBoolean("loading", true) }
+    assertFalse(status().getBoolean("playing"))
+    assertEquals(12000L, store.current().getLong("position"))
+    main {
+      val service = PlaybackService.instance!!
+      assertFalse(service.busyForUpdate())
+      service.command("open", JSONObject().put("bookId", "book").put("trackId", "track-2").put("play", false))
+      val other = service.status()
+      assertEquals(0L, other.getLong("duration"))
+      assertFalse(other.getBoolean("canPause"))
+    }
+  }
   @Test fun loadingAnotherChapterReportsItsOwnIdentityAndLeavesTheSaveIntact() {
     command("toggle")
     await("first chapter") { status().optBoolean("playing") }
@@ -225,6 +257,7 @@ class PlaybackTest {
     store.save(point("missing", 28000))
     command("toggle")
     await("missing file error") { !status().isNull("error") && status().has("error") }
+    main { assertFalse("A failed load should not block an update", PlaybackService.instance!!.busyForUpdate()) }
     assertEquals(28000, store.current().getLong("position"))
     assertEquals("missing", store.current().getString("bookId"))
   }
@@ -309,6 +342,7 @@ class PlaybackTest {
       val history = store.history()
       (0 until history.length()).any { history.getJSONObject(it).getString("reason") == "Finished track" }
     }
+    main { assertFalse("A finished book should not block an update", PlaybackService.instance!!.busyForUpdate()) }
     command("toggle")
     await("one tap replays completed track") { status().optBoolean("playing") && status().optLong("position") < 2000 }
   }

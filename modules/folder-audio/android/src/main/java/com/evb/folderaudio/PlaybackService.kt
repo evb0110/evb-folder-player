@@ -24,11 +24,13 @@ import kotlin.math.abs
 class PlaybackService : MediaSessionService() {
   companion object {
     @Volatile var instance: PlaybackService? = null
-    private val pendingCommands = mutableListOf<Pair<String, JSONObject>>()
+    private val pendingCommands = mutableListOf<(PlaybackService) -> Unit>()
     /** Called on the main thread. Private in-process commands never trust exported Intent extras. */
-    fun dispatch(context: Context, action: String, data: JSONObject) {
-      instance?.let { it.command(action, data); return }
-      val command = action to data
+    fun dispatch(context: Context, action: String, data: JSONObject, handled: () -> Unit = {}) {
+      // The UI reads status when the command returns. On a cold start, wait for the
+      // service to accept it, not for the file to finish buffering or the next poll.
+      val command: (PlaybackService) -> Unit = { it.command(action, data); handled() }
+      if (pendingCommands.isEmpty()) instance?.let { command(it); return }
       pendingCommands.add(command)
       try { context.startService(Intent(context, PlaybackService::class.java)) }
       catch (failure: Exception) { pendingCommands.remove(command); throw failure }
@@ -54,7 +56,10 @@ class PlaybackService : MediaSessionService() {
   /** Internal, with [audioSessionId] and [platformToken], for the instrumentation test. */
   internal var enhancer: LoudnessEnhancer? = null
     private set
-  internal fun busyForUpdate() = player.playWhenReady || expectedPosition != null
+  // Media3 can retain playWhenReady after the end, and failed restores
+  // deliberately retain their expected position to protect the checkpoint.
+  private fun restoring() = expectedPosition != null && error == null && player.playbackState != Player.STATE_ENDED
+  internal fun busyForUpdate() = canPause() || restoring()
   internal fun audioSessionId() = player.audioSessionId
   internal fun platformToken() = session?.platformToken
 
@@ -256,10 +261,11 @@ class PlaybackService : MediaSessionService() {
     if (player.playbackState == Player.STATE_IDLE) player.prepare()
     player.play()
   }
-  private fun toggle() {
-    val running = player.playWhenReady && (player.playbackState == Player.STATE_BUFFERING || player.playbackState == Player.STATE_READY)
-    if (running && !needsReload()) player.pause() else resume()
-  }
+  // The button describes the next tap. It can pause a pending play, but a
+  // paused seek, history restore or failed load must still offer Play.
+  private fun canPause() = !needsReload() && player.playWhenReady &&
+    (player.playbackState == Player.STATE_BUFFERING || player.playbackState == Player.STATE_READY)
+  private fun toggle() { if (canPause()) player.pause() else resume() }
   fun command(action: String, data: JSONObject) {
     notice = null
     try {
@@ -320,7 +326,15 @@ class PlaybackService : MediaSessionService() {
     // The in-flight point is for display only. Persist it only after STATE_READY
     // validates the seek. On failure report the complete last good point.
     val current = if (error == null) point(position = expectedPosition ?: player.currentPosition) ?: store.current() else store.current()
-    return JSONObject(current.toString()).put("playing", player.isPlaying).put("loading", expectedPosition != null && error == null)
+    // Folder documents have no scanned duration. Keep the last measured length
+    // until Media3 knows it, without borrowing a different chapter's timeline.
+    if (restoring() && player.duration <= 0) {
+      val saved = store.progress(current.optString("bookId"))
+      if (saved != null && saved.optString("trackId") == current.optString("trackId") && saved.optLong("duration") > 0) {
+        current.put("duration", saved.getLong("duration"))
+      }
+    }
+    return current.put("playing", player.isPlaying).put("canPause", canPause()).put("loading", restoring())
       .put("position", current.optLong("position")).put("speed", player.playbackParameters.speed.toDouble()).put("boost", boost)
       .put("sleepAt", sleepAt).put("error", notice ?: error ?: JSONObject.NULL).put("canUndo", store.undoPoint() != null)
   }
@@ -328,7 +342,7 @@ class PlaybackService : MediaSessionService() {
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     val result = super.onStartCommand(intent, flags, startId)
     val commands = pendingCommands.toList(); pendingCommands.clear()
-    commands.forEach { (action, data) -> command(action, data) }
+    commands.forEach { it(this) }
     return result
   }
   override fun onDestroy() {

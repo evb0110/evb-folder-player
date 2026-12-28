@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AppState,
   Modal,
   PermissionsAndroid,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
@@ -12,12 +13,25 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { requireOptionalNativeModule } from 'expo-modules-core';
-import { createThemedStyles, fonts, useTheme } from '../theme';
+import { createThemedStyles, fonts, touch, useTheme } from '../theme';
+import type { IStatus } from '../player/types';
 import { Action, IconButton } from './Controls';
 import { Header } from './Header';
+import { Icon } from './Icon';
 import { ThemePicker } from './ThemePicker';
 
-type TAction = 'status' | 'startup' | 'enable' | 'disable' | 'check' | 'download' | 'cancel' | 'install' | 'skip';
+type TAction =
+  | 'status'
+  | 'startup'
+  | 'enable'
+  | 'disable'
+  | 'check'
+  | 'download'
+  | 'update'
+  | 'cancel'
+  | 'install'
+  | 'skip'
+  | 'leave';
 interface IUpdate {
   phase: 'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'ready' | 'verifying' | 'error';
   installed?: string;
@@ -35,18 +49,19 @@ interface IModule {
 const native = Platform.OS === 'android' ? requireOptionalNativeModule<IModule>('FolderAudio') : null;
 const initial: IUpdate = { phase: 'idle', automatic: false, progress: 0 };
 
-/** Only poll while a native operation is in progress and the library is visible. */
+/** One owner across Library, Listen and Car. Never wait for the network to show a book. */
 function useUpdates() {
   const [update, setUpdate] = useState(initial);
   const [foreground, setForeground] = useState(true);
-  const request = useRef(0);
+  const request = useRef<symbol | null>(null);
   const run = useCallback(async (action: TAction, digest = '') => {
     if (!native) return;
     if (action === 'download' && Number(Platform.Version) >= 33) {
       // Notification access is optional. Downloads also work with in-app progress alone.
       await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS).catch(() => {});
     }
-    const id = ++request.current;
+    const id = Symbol();
+    request.current = id;
     return native
       .appUpdate(action, digest)
       .then(result => {
@@ -63,10 +78,10 @@ function useUpdates() {
     void run('startup');
     const subscription = AppState.addEventListener('change', state => {
       setForeground(state === 'active');
-      if (state === 'active') void run('status');
+      if (state === 'active') void run('startup');
     });
     return () => {
-      request.current++;
+      request.current = null;
       subscription.remove();
     };
   }, [run]);
@@ -79,17 +94,73 @@ function useUpdates() {
   return { update, action: (next: TAction) => void run(next, update.digest) };
 }
 
-interface IProps {
-  scanning: boolean;
-  onOpen: () => void;
+interface ISettings {
+  open: () => void;
+  version?: string;
+  suggested: boolean;
 }
 
-export function AppSettings({ scanning, onOpen }: IProps) {
+const SettingsContext = createContext<ISettings | null>(null);
+
+export function SettingsButton({ onOpen }: { onOpen: () => void }) {
+  const settings = useContext(SettingsContext);
+  const s = useStyles();
+  if (!settings) return null;
+  return (
+    <View>
+      <IconButton
+        name="settings"
+        label={settings.version ? 'Settings, update available' : 'Settings'}
+        onPress={() => {
+          onOpen();
+          settings.open();
+        }}
+      />
+      {settings.version ? <View pointerEvents="none" style={s.dot} /> : null}
+    </View>
+  );
+}
+
+/** A real offer takes a slot in the header, clear of the timeline and playback controls. */
+export function PlayerUpdate() {
+  const settings = useContext(SettingsContext);
+  const { colors } = useTheme();
+  const s = useStyles();
+  if (!settings?.suggested) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Update to ${settings.version}`}
+      onPress={settings.open}
+      style={s.updateButton}
+    >
+      <Icon name="download" size={21} color={colors.gold} />
+      <Text style={s.updateLabel}>Update</Text>
+    </Pressable>
+  );
+}
+
+interface IProps {
+  children: ReactNode;
+  scanning: boolean;
+  playback: IStatus;
+}
+
+function installationBlocker(scanning: boolean, playback: IStatus) {
+  if (scanning) return 'Finish scanning before installing.';
+  if (playback.import?.state === 'running') return 'Finish the archive import before installing.';
+  if (playback.canPause) return 'Pause playback before installing.';
+  if (playback.loading) return 'Wait for the chapter to open before installing.';
+}
+
+export function AppSettings({ children, scanning, playback }: IProps) {
   const s = useStyles();
   const { colors } = useTheme();
   const [visible, setVisible] = useState(false);
+  const [later, setLater] = useState<string>();
   const { update, action } = useUpdates();
   const { phase, automatic, version, message, progress, size } = update;
+  const blockedBy = installationBlocker(scanning, playback);
   const active = phase === 'downloading' || phase === 'checking' || phase === 'verifying';
   const offered = phase === 'available' || phase === 'ready';
   const status = {
@@ -102,32 +173,33 @@ export function AppSettings({ scanning, onOpen }: IProps) {
     verifying: 'Verifying the update…',
     error: 'Update check failed',
   }[phase];
-  const close = () => setVisible(false);
+  const close = () => {
+    action('leave');
+    setVisible(false);
+  };
+  if (!native) return children;
   return (
-    <View>
-      <IconButton
-        name="settings"
-        label={offered ? 'Settings, update available' : 'Settings'}
-        onPress={() => {
-          onOpen();
-          setVisible(true);
-        }}
-      />
-      {offered ? <View pointerEvents="none" style={s.dot} /> : null}
+    <SettingsContext.Provider
+      value={{
+        open: () => setVisible(true),
+        version: offered ? version : undefined,
+        suggested: offered && later !== version,
+      }}
+    >
+      {children}
       <Modal visible={visible} onRequestClose={close} animationType="slide">
         <SafeAreaProvider>
           <SafeAreaView style={s.screen}>
             <Header left={<IconButton name="back" label="Close settings" onPress={close} />} title="Settings" />
             <ScrollView contentContainerStyle={s.content}>
-              <Text style={s.heading} accessibilityRole="header">
-                Theme
-              </Text>
-              <ThemePicker />
-              <View style={s.section}>
-                <Text style={s.heading} accessibilityRole="header">
-                  App updates
-                </Text>
-                <Text style={s.copy}>Installed version {update.installed ?? '…'}</Text>
+              <View style={s.row}>
+                <View style={s.section}>
+                  <Text style={s.heading} accessibilityRole="header">
+                    App updates
+                  </Text>
+                  <Text style={s.copy}>Installed version {update.installed ?? '…'}</Text>
+                </View>
+                {offered && <IconButton name="refresh" label="Check for updates" onPress={() => action('check')} />}
               </View>
               <View style={s.card}>
                 <Text accessibilityLiveRegion="polite" style={s.status}>
@@ -147,39 +219,46 @@ export function AppSettings({ scanning, onOpen }: IProps) {
                   <Text style={s.copy}>
                     {phase === 'ready'
                       ? 'Android will ask you to confirm. Your books and listening history stay on this device.'
-                      : 'This APK comes directly from GitHub and bypasses F-Droid’s checks. You can wait for F-Droid instead.'}
+                      : 'The app verifies this download from GitHub. It bypasses F-Droid’s checks. Android will ask you to confirm.'}
                   </Text>
                 )}
+                {offered && blockedBy ? <Text style={s.copy}>{blockedBy}</Text> : null}
                 {phase === 'available' && (
                   <Action
-                    label={`Download · ${((size ?? 0) / 1e6).toFixed(1)} MB`}
+                    label={`${blockedBy ? 'Download' : 'Update now'} · ${((size ?? 0) / 1e6).toFixed(1)} MB`}
                     icon="download"
                     tone="primary"
-                    onPress={() => action('download')}
+                    onPress={() => action(blockedBy ? 'download' : 'update')}
                   />
                 )}
                 {phase === 'ready' && (
                   <Action
-                    label={scanning ? 'Wait for scan to finish' : 'Install update'}
-                    disabled={scanning}
+                    label="Install update"
+                    disabled={!!blockedBy}
                     tone="primary"
                     onPress={() => action('install')}
                   />
                 )}
                 {phase === 'downloading' && <Action label="Cancel download" onPress={() => action('cancel')} />}
                 {offered && (
-                  <>
-                    <Action label="Later" onPress={close} />
-                    <Action label="Skip this version" tone="quiet" onPress={() => action('skip')} />
-                  </>
+                  <View style={s.row}>
+                    <Pressable
+                      accessibilityRole="button"
+                      style={s.choice}
+                      onPress={() => {
+                        setLater(version);
+                        close();
+                      }}
+                    >
+                      <Text style={s.choiceText}>Later</Text>
+                    </Pressable>
+                    <Pressable accessibilityRole="button" style={s.choice} onPress={() => action('skip')}>
+                      <Text style={s.choiceText}>Skip this version</Text>
+                    </Pressable>
+                  </View>
                 )}
-                {!active && (
-                  <Action
-                    label="Check for updates"
-                    icon="refresh"
-                    tone={offered ? 'quiet' : 'primary'}
-                    onPress={() => action('check')}
-                  />
+                {!active && !offered && (
+                  <Action label="Check for updates" icon="refresh" tone="primary" onPress={() => action('check')} />
                 )}
               </View>
               <View style={s.row}>
@@ -188,18 +267,22 @@ export function AppSettings({ scanning, onOpen }: IProps) {
                   accessibilityLabel="Check automatically"
                   value={automatic}
                   onValueChange={value => action(value ? 'enable' : 'disable')}
-                  trackColor={{ true: colors.mint }}
+                  thumbColor={automatic ? colors.mint : colors.muted}
+                  trackColor={{ true: colors.ring, false: colors.line }}
                 />
               </View>
               <Text style={s.copy}>
-                When you open your library, check GitHub for new releases. Downloads always start with your permission.
-                No listening data is sent.
+                Show an Update button when GitHub has a newer version, even in Car mode. No listening data is sent.
               </Text>
+              <Text style={[s.heading, s.theme]} accessibilityRole="header">
+                Theme
+              </Text>
+              <ThemePicker />
             </ScrollView>
           </SafeAreaView>
         </SafeAreaProvider>
       </Modal>
-    </View>
+    </SettingsContext.Provider>
   );
 }
 
@@ -216,7 +299,18 @@ const useStyles = createThemedStyles(colors =>
       borderRadius: 6,
       backgroundColor: colors.gold,
     },
-    section: { marginTop: 22, gap: 4 },
+    section: { gap: 4, flex: 1 },
+    choice: {
+      minHeight: touch.min,
+      minWidth: touch.min,
+      justifyContent: 'center',
+      paddingHorizontal: 10,
+      flexShrink: 1,
+    },
+    choiceText: { color: colors.muted, fontFamily: fonts.medium, fontSize: 15, textAlign: 'center' },
+    theme: { marginTop: 22 },
+    updateButton: { minWidth: touch.min, minHeight: touch.min, alignItems: 'center', justifyContent: 'center', gap: 2 },
+    updateLabel: { color: colors.gold, fontFamily: fonts.medium, fontSize: 12 },
     heading: { fontFamily: fonts.display, color: colors.text, fontSize: 23 },
     status: { fontFamily: fonts.bold, color: colors.text, fontSize: 17, flexShrink: 1 },
     copy: { fontFamily: fonts.regular, color: colors.muted, fontSize: 15, lineHeight: 22 },

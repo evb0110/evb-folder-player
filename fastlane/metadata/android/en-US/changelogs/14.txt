@@ -1,0 +1,3 @@
+The app opens straight into your book. Play and Pause keep their color and your progress stays in place as the chapter opens.
+
+Turn on Check automatically in Library → Settings to see updates in the player, including Car mode. Update now downloads and verifies the GitHub release for you to confirm in Android. Direct updates bypass F-Droid’s checks.

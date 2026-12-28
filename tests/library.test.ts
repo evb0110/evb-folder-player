@@ -63,7 +63,7 @@ test('a loaded book reports live playback; others report saved progress', () => 
     duration: 0,
   };
   const shelf: IBook = { id: 'x', root: 'test', name: 'X', path: 'X', tracks, progress: saved };
-  const idle = { playing: false, loading: false, speed: 1, boost: 0, canUndo: false };
+  const idle = { playing: false, canPause: false, loading: false, speed: 1, boost: 0, canUndo: false };
 
   const fromSaved = bookPlayback(shelf, { ...idle, bookId: 'other', playing: true });
   assert.deepEqual(
@@ -78,11 +78,17 @@ test('a loaded book reports live playback; others report saved progress', () => 
     position: 9000,
     duration: 61_000,
     playing: true,
+    canPause: true,
   });
   assert.deepEqual(
     [live.active, live.playing, live.trackIndex, live.position, live.duration],
     [true, true, 2, 9000, 61_000],
   );
+
+  const buffering = { ...idle, ...saved, loading: true, canPause: true };
+  assert.equal(bookPlayback(shelf, buffering).canPause, true);
+  assert.equal(bookPlayback(shelf, { ...buffering, bookId: 'other' }).canPause, false);
+  assert.equal(bookPlayback(shelf, { ...buffering, canPause: false }).canPause, false);
 
   const missing = bookPlayback({ ...shelf, progress: { ...saved, trackId: 'gone' } }, idle);
   assert.deepEqual([missing.trackIndex, missing.position], [0, 0]);
@@ -187,6 +193,7 @@ test('a rescan can shift or remove the saved chapter without reusing a stale tit
   const original = { ...book('story'), tracks };
   const status = {
     playing: false,
+    canPause: false,
     loading: false,
     speed: 1,
     boost: 0,

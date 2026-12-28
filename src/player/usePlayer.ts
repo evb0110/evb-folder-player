@@ -6,7 +6,7 @@ import { sortedBooks, uniqueBooks } from './format';
 import type { IBook, IHistoryEntry, IStatus, TCommand, TImportMethod } from './types';
 
 const POLL_MS = 500;
-const initialStatus: IStatus = { playing: false, loading: false, speed: 1, boost: 0, canUndo: false };
+const initialStatus: IStatus = { playing: false, canPause: false, loading: false, speed: 1, boost: 0, canUndo: false };
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -58,20 +58,23 @@ export function usePlayer() {
   const refresh = useCallback(async () => {
     const id = ++refreshId.current;
     const changes = hiddenChanges.current;
-    const [library, journal, folder, removed] = await Promise.all([
-      player.getLibrary(),
-      player.getHistory(),
-      player.getImportFolder(),
-      player.getHiddenFolders(),
-      readStatus(),
-    ]);
+    try {
+      const [library, removed] = await Promise.all([player.getLibrary(), player.getHiddenFolders(), readStatus()]);
+      if (!mounted.current || id !== refreshId.current) return;
+      setBooks(sortedBooks(uniqueBooks(library)));
+      // A removal made while this refresh was reading is newer than what it read.
+      if (changes === hiddenChanges.current) setHidden(removed);
+    } finally {
+      // A failed first read must expose the error and library controls.
+      if (mounted.current && id === refreshId.current) setReady(true);
+    }
+    // Neither the history list nor a potentially slow document provider
+    // determines which screen to open.
+    const journal = await player.getHistory();
     if (!mounted.current || id !== refreshId.current) return;
-    setBooks(sortedBooks(uniqueBooks(library)));
     setHistory(journal);
-    setImportFolder(folder);
-    // A removal made while this refresh was reading is newer than what it read.
-    if (changes === hiddenChanges.current) setHidden(removed);
-    setReady(true);
+    const folder = await player.getImportFolder();
+    if (mounted.current && id === refreshId.current) setImportFolder(folder);
   }, [readStatus]);
 
   useEffect(() => {

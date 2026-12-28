@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
@@ -27,14 +28,20 @@ internal object AppUpdates {
   private var message: String? = null
   private var offer: UpdatePackage? = null
   private var installed: String? = null
-  private var started = false
+  private var nextCheckAt = 0L
   private var progress = 0
   private var transfer: UpdateFeed? = null
   private var cancelled = false
+  // Only an explicit Update now or Install tap in the still-open screen
+  // may hand an APK to Android. Never persist this across app restarts.
+  private var installer: WeakReference<Activity>? = null
+
+  fun leaveSettings() { installer = null }
 
   private fun show(next: String, reason: String? = null) {
     phase = next
     message = reason
+    if (next != "downloading" && next != "verifying") leaveSettings()
   }
 
   fun action(context: Context, activity: Activity?, action: String, expected: String): String {
@@ -44,14 +51,17 @@ internal object AppUpdates {
     val busy = phase in listOf("checking", "downloading", "verifying")
     when (action) {
       "status" -> Unit
-      "startup" -> if (!started && !busy) {
-        started = true
+      "leave" -> leaveSettings()
+      "startup" -> if (!busy && SystemClock.elapsedRealtime() >= nextCheckAt) {
         checkRelease(context, automatic = true)
       }
-      "enable", "disable" -> options.edit().putBoolean("automatic", action == "enable").apply()
+      "enable", "disable" -> {
+        options.edit().putBoolean("automatic", action == "enable").apply()
+        if (action == "enable" && !busy && current == null) checkRelease(context, automatic = true)
+      }
       "cancel" -> cancel()
       "check" -> if (!busy) checkRelease(context, automatic = false)
-      "skip", "download", "install" -> if (!busy && current != null && current.digest == expected) {
+      "skip", "download", "update", "install" -> if (!busy && current != null && current.digest == expected) {
         when {
           action == "skip" -> {
             options.edit().putString("skip", current.version).remove("ready").apply()
@@ -59,7 +69,8 @@ internal object AppUpdates {
             show("idle")
             worker.execute { UpdateFiles(context).clean(null) }
           }
-          action == "download" && phase == "available" -> {
+          (action == "download" || action == "update") && phase == "available" -> {
+            installer = if (action == "update" && activity != null) WeakReference(activity) else null
             progress = 0
             cancelled = false
             transfer = UpdateFeed()
@@ -72,7 +83,10 @@ internal object AppUpdates {
               show("available", "Could not start the download. Return to the app and try again.")
             }
           }
-          action == "install" && phase == "ready" && activity != null -> install(context, activity, current)
+          action == "install" && phase == "ready" && activity != null -> {
+            installer = WeakReference(activity)
+            install(context, current)
+          }
         }
       }
     }
@@ -82,6 +96,8 @@ internal object AppUpdates {
   }
 
   private fun checkRelease(context: Context, automatic: Boolean) {
+    // A long-running playback service can keep this process alive for days.
+    nextCheckAt = SystemClock.elapsedRealtime() + 24 * 60 * 60 * 1000L
     val options = prefs(context)
     val checkOnline = !automatic || options.getBoolean("automatic", false)
     val saved = options.getString("ready", null)
@@ -157,16 +173,20 @@ internal object AppUpdates {
           else -> {
             val ready = JSONObject().put("version", pkg.version).put("size", pkg.size).put("digest", pkg.digest)
             prefs(context).edit().putString("ready", ready.toString()).remove("skip").apply()
-            show("ready")
-            finish("Update ready to install")
+            if (installer?.get() != null) {
+              install(context, pkg)
+              finish(null)
+            } else {
+              show("ready")
+              finish("Update ready to install")
+            }
           }
         }
       }
     }
   }
 
-  private fun install(context: Context, activity: Activity, pkg: UpdatePackage) {
-    val owner = WeakReference(activity)
+  private fun install(context: Context, pkg: UpdatePackage) {
     show("verifying")
     worker.execute {
       try {
@@ -178,7 +198,7 @@ internal object AppUpdates {
         }
         files.verify(pkg)
         val uri = FileProvider.getUriForFile(context, context.packageName + ".updates", files.file(pkg))
-        main.post { prompt(owner.get(), uri) }
+        main.post { prompt(installer?.get(), uri) }
       } catch (_: IOException) {
         main.post { show("ready", "Could not confirm the latest release. Reconnect and try again.") }
       } catch (_: Exception) {

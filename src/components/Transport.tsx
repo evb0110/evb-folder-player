@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { createThemedStyles, fonts, touch, useTheme } from '../theme';
 import { clockTime } from '../player/format';
 import { SKIP_MS } from '../player/playback';
@@ -23,6 +23,7 @@ export function SeekButton({ forward, size, disabled, onSkip }: ISeekButtonProps
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={forward ? 'Forward 20 seconds' : 'Back 20 seconds'}
+      android_disableSound
       disabled={disabled}
       onPress={() => onSkip(forward ? SKIP_MS : -SKIP_MS)}
       style={({ pressed }) => [frame, pressed && s.pressed, disabled && s.disabled]}
@@ -38,27 +39,23 @@ export function SeekButton({ forward, size, disabled, onSkip }: ISeekButtonProps
 }
 
 interface IPlayButtonProps {
-  playing: boolean;
-  loading: boolean;
+  canPause: boolean;
   size: number;
   onPress: () => void;
 }
 
-export function PlayButton({ playing, loading, size, onPress }: IPlayButtonProps) {
+export function PlayButton({ canPause, size, onPress }: IPlayButtonProps) {
   const { colors } = useTheme();
   const s = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={playing ? 'Pause' : 'Play'}
+      accessibilityLabel={canPause ? 'Pause' : 'Play'}
+      android_disableSound
       onPress={onPress}
-      style={({ pressed }) => [s.play, { width: size, height: size, borderRadius: size / 2 }, pressed && s.pressed]}
+      style={[s.play, { width: size, height: size, borderRadius: size / 2 }]}
     >
-      {loading ? (
-        <ActivityIndicator color={colors.ink} />
-      ) : (
-        <Icon name={playing ? 'pause' : 'play'} size={size * 0.44} color={colors.ink} filled />
-      )}
+      <Icon name={canPause ? 'pause' : 'play'} size={size * 0.44} color={colors.ink} filled />
     </Pressable>
   );
 }

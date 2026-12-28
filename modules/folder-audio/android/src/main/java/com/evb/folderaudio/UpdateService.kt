@@ -10,7 +10,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.media3.common.util.UnstableApi
 
-/** Only a tap in the app starts a transfer. Completion never launches the installer. */
+/** A transfer can finish in the background. Only AppUpdates owns the foreground installer request. */
 @UnstableApi
 class UpdateService : Service() {
   private val notifications get() = getSystemService(NotificationManager::class.java)

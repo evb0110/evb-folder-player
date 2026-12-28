@@ -9,9 +9,10 @@ A private, offline Android audiobook player built with Expo 57, React Native, an
 - Read every chapter's name in full. File numbers that repeat the chapter number are dropped, and a name shared with neighboring files, such as `The Adventures of Sherlock Holmes` in `041 - The Adventures of Sherlock Holmes - The Adventure of the Noble Bachelor`, becomes a heading in the chapter list and a line above the story's name in the player.
 - Keep independent listening positions for each folder. Resume the current book from the library or headphones.
 - Save durable progress every five seconds during playback and immediately on pause. Retain 400 history entries, checkpoints before jumps, bookmarks, and undo.
-- Open straight into the current book. Switch directly between Listen, Chapters and Car. Car mode offers a large play/pause, separate ±20-second controls, optional screen wake lock, and portrait/landscape layouts. Car mode covers the player, so the chapter list keeps its place. It stays on until you leave it, even after Android closes the idle app.
+- Open straight into the current book. The player keeps the chapter time and progress bar in place while the audio opens. Tap Play once to start and again to pause, even before the first sound.
+- Switch directly between Listen, Chapters and Car. Car mode offers a large play/pause, separate ±20-second controls, optional screen wake lock, and portrait/landscape layouts. Car mode covers the player, so the chapter list keeps its place. It stays on until you leave it, even after Android closes the idle app.
 - Ignore headset next/previous commands while allowing automatic progression to the next chapter.
-- Pause, resume, and jump 20 seconds back or forward from the lock screen or the media notification. These jumps are checkpoints that Undo can revert, like the app's own. On OPPO, OnePlus and realme phones, the lock screen shows a player only while Music playback is on under Live Alerts in Settings; the app says so once, the first time you play.
+- Pause, resume, and jump 20 seconds back or forward from the lock screen or the media notification. These jumps are checkpoints that Undo can revert, like the app's own. On OPPO, OnePlus and realme phones, enable Music playback under Live Alerts in Settings if the lock screen has no player. This tip appears in Library after you play a book.
 - Boost quiet recordings by up to 12 dB above Android's maximum volume. Loud peaks are compressed instead of clipped, and the setting applies to every book until changed.
 - Switch between light, dark, or system theme. The choice survives restarts.
 - Large playback targets include a 96 dp play button in portrait and a car control that grows with the available space.
@@ -29,9 +30,13 @@ F-Droid: [com.evb.folderplayer](https://f-droid.org/packages/com.evb.folderplaye
 
 ### App updates
 
-From 0.5.0, open **Library → Settings → App updates** and tap **Check for updates**. Automatic checks are optional and off by default. The app offers the latest stable GitHub APK for the installed architecture. This bypasses F-Droid’s checks. If you prefer F-Droid, keep updating there.
+Open **Library → Settings → App updates** and tap **Check for updates**. Turn on **Check automatically** to get an **Update** button beside Listen, Chapters and Car when a new version is available. Checks are off by default. Enabling them checks GitHub immediately, on cold starts and when returning to the app after a day. Checks never hold up the player.
 
-Choose **Download** to start. You can switch apps, cancel and resume, or skip this version until the next one. A manual check also shows a skipped release. After a restart the app can reuse a verified download. Pause playback and finish any ZIP import, then tap **Install update**. If Android opens “Install unknown apps”, allow EVB Folder Player, return and tap **Install update** again. Confirm **Update** in Android. Restarting alone never installs an APK.
+Pause playback and tap **Update now**. The app downloads the matching APK, verifies it and opens Android’s confirmation. Confirm **Update**. The first time, Android may ask you to allow EVB Folder Player to install apps. After allowing it, return and tap **Install update**. The direct GitHub download bypasses F-Droid’s checks. You can keep updating through F-Droid instead.
+
+You can keep listening, finish a scan or import, switch apps or close Settings during a download. In those cases, return when ready and tap **Install update**. A restart alone never opens the installer. **Later** hides the player suggestion for this session. **Skip this version** hides it until the next release. A manual check still shows skipped releases.
+
+**Updating from 0.5.0 or 0.5.1** uses the same Library settings. Tap **Check for updates**, then **Download** and **Install update**. Your existing automatic check preference carries over.
 
 Only optional updates need network access. The updater checks the SHA-256 digest from GitHub, installed and downloaded signers against the release certificate, application ID, CPU architecture, version name and increasing Android version code. It confirms that GitHub still offers the same release before opening the installer. No library data is sent. See the [privacy policy](PRIVACY.md).
 

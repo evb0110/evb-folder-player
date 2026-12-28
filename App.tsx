@@ -1,22 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  BackHandler,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { BackHandler, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { initialWindowMetrics, SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
 import { Frame } from './src/frame';
 import { createThemedStyles, fonts, ThemeProvider, touch, useTheme } from './src/theme';
-import { usePlayer } from './src/player/usePlayer';
+import { usePlayer, type TPlayerModel } from './src/player/usePlayer';
 import type { IBook, ICarMode, IHistoryEntry } from './src/player/types';
 import { LibraryScreen } from './src/components/LibraryScreen';
+import { AppSettings } from './src/components/AppSettings';
 import { PlayerScreen } from './src/components/PlayerScreen';
 import { HistoryScreen } from './src/components/HistoryScreen';
 import type { TPlayerMode, TPlayerTab } from './src/components/PlayerModes';
@@ -31,6 +24,11 @@ import { hasLiveAlerts, liveAlertsTip } from './src/player/liveAlerts';
 
 type TScreen = 'library' | 'player' | 'history';
 
+// Keep the one Android launch screen until the destination is laid out. A fade
+// would superimpose the app icon on the player's large Play button.
+void SplashScreen.preventAutoHideAsync();
+SplashScreen.setOptions({ duration: 0 });
+
 /** A desktop browser previews the app at phone size instead of stretching it across the window. */
 const PHONE = { width: 412, height: 892 };
 
@@ -40,7 +38,7 @@ function usePhoneFrame() {
   return desktop ? { width: PHONE.width, height: Math.min(PHONE.height, window.height - 48) } : null;
 }
 
-/** Once playback starts on a phone whose lock-screen player can depend on Live Alerts, until the tip is closed. */
+/** Save the ColorOS advice for the library so it never pushes playback controls under a finger. */
 function useLiveAlertsTip(playing: boolean) {
   const eligible =
     Platform.OS === 'android' && hasLiveAlerts(Platform.constants.Manufacturer, Platform.constants.Brand);
@@ -89,32 +87,23 @@ function pushScreen(stack: TScreen[], screen: TScreen) {
   return index >= 0 ? stack.slice(0, index + 1) : [...stack, screen];
 }
 
-function PlayerApp() {
+function PlayerApp({ model, car, updateCar }: { model: TPlayerModel } & ReturnType<typeof useCarMode>) {
   const { dark } = useTheme();
   const s = useStyles();
   const phone = usePhoneFrame();
-  const model = usePlayer();
   const { status, command } = model;
-  const [stack, setStack] = useState<TScreen[]>(['library']);
+  const activeBook = model.books.find(book => book.id === status.bookId);
+  const [stack, setStack] = useState<TScreen[]>(() => (activeBook ? ['library', 'player'] : ['library']));
   // null follows whatever book the player has loaded.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [playerTab, setPlayerTab] = useState<TPlayerTab>('listen');
-  const { car, updateCar } = useCarMode();
   const tip = useLiveAlertsTip(status.playing);
 
   const screen = stack[stack.length - 1];
-  const activeBook = model.books.find(book => book.id === status.bookId);
   const selectedBook = model.books.find(book => book.id === selectedId) ?? activeBook;
   const carMode = car.on && screen === 'player' && !!selectedBook;
   const open = (next: TScreen) => setStack(current => pushScreen(current, next));
   const back = () => setStack(current => (current.length > 1 ? current.slice(0, -1) : current));
-
-  // Resume where the listener left off: once the library loads, start in the player if a book is in progress.
-  const [launched, setLaunched] = useState(false);
-  if (model.ready && car.loaded && !launched) {
-    setLaunched(true);
-    if (activeBook) setStack(['library', 'player']);
-  }
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -174,7 +163,7 @@ function PlayerApp() {
             onOpenDownloads={() => void model.importAction('openDownloads')}
           />
         ) : null}
-        {tip.visible && !carMode ? (
+        {tip.visible && screen === 'library' ? (
           <TipBanner title={liveAlertsTip.title} text={liveAlertsTip.text} onDismiss={tip.dismiss} />
         ) : null}
         <View style={s.main}>
@@ -182,6 +171,7 @@ function PlayerApp() {
           <View style={s.main} aria-hidden={carMode} pointerEvents={carMode ? 'none' : 'auto'}>
             {screen === 'library' || (screen === 'player' && !selectedBook) ? (
               <LibraryScreen
+                onReady={SplashScreen.hide}
                 books={model.books}
                 hidden={model.hidden}
                 status={status}
@@ -197,6 +187,7 @@ function PlayerApp() {
             {showPlayer ? (
               <PlayerScreen
                 key={selectedBook.id}
+                onReady={carMode ? undefined : SplashScreen.hide}
                 book={selectedBook}
                 status={status}
                 tab={playerTab}
@@ -220,6 +211,7 @@ function PlayerApp() {
           </View>
           {carMode && selectedBook ? (
             <CarMode
+              onReady={SplashScreen.hide}
               book={selectedBook}
               status={status}
               keepAwake={car.keepAwake}
@@ -259,17 +251,9 @@ function ErrorBanner({ text, onDismiss }: { text: string; onDismiss?: () => void
   );
 }
 
-function Loading() {
-  const { colors } = useTheme();
-  const s = useStyles();
-  return (
-    <View style={s.loading}>
-      <ActivityIndicator color={colors.mint} />
-    </View>
-  );
-}
-
 export default function App() {
+  const carMode = useCarMode();
+  const model = usePlayer();
   const [loaded, error] = useFonts({
     DMSans_400Regular: require('@expo-google-fonts/dm-sans/400Regular/DMSans_400Regular.ttf'),
     DMSans_500Medium: require('@expo-google-fonts/dm-sans/500Medium/DMSans_500Medium.ttf'),
@@ -278,7 +262,13 @@ export default function App() {
   });
   return (
     <ThemeProvider>
-      <SafeAreaProvider>{loaded || error ? <PlayerApp /> : <Loading />}</SafeAreaProvider>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+        {(loaded || error) && model.ready && carMode.car.loaded ? (
+          <AppSettings scanning={model.busy} playback={model.status}>
+            <PlayerApp model={model} {...carMode} />
+          </AppSettings>
+        ) : null}
+      </SafeAreaProvider>
     </ThemeProvider>
   );
 }
@@ -305,7 +295,6 @@ const useStyles = createThemedStyles(colors =>
       borderColor: colors.line,
     },
     main: { flex: 1, minHeight: 0 },
-    loading: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
     error: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 16, backgroundColor: colors.errorBg },
     errorText: {
       flex: 1,

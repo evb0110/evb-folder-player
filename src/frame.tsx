@@ -20,7 +20,9 @@ export function Frame({ style, children }: { style: StyleProp<ViewStyle>; childr
   };
   return (
     <View style={style} onLayout={measure}>
-      <FrameContext.Provider value={size}>{children}</FrameContext.Provider>
+      {size.width > 0 && size.height > 0 ? (
+        <FrameContext.Provider value={size}>{children}</FrameContext.Provider>
+      ) : null}
     </View>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useLandscape } from '../frame';
 import { createThemedStyles, fonts, touch, useTheme } from '../theme';
@@ -19,6 +19,7 @@ const COVER_PADDING = 16;
 const COVER_GAP = 16;
 
 interface IProps {
+  onReady?: () => void;
   book: IBook;
   status: IStatus;
   tab: TPlayerTab;
@@ -29,7 +30,7 @@ interface IProps {
   command: TRunCommand;
 }
 
-export function PlayerScreen({ book, status, tab, onTab, onBack, onHistory, onUndo, command }: IProps) {
+export function PlayerScreen({ onReady, book, status, tab, onTab, onBack, onHistory, onUndo, command }: IProps) {
   const s = useStyles();
   const playback = bookPlayback(book, status);
   const controls: ITransportActions = {
@@ -54,6 +55,7 @@ export function PlayerScreen({ book, status, tab, onTab, onBack, onHistory, onUn
         </>
       ) : (
         <ListenView
+          onReady={onReady}
           book={book}
           status={status}
           playback={playback}
@@ -77,6 +79,7 @@ interface ITransportActions {
 }
 
 interface IListenProps {
+  onReady?: () => void;
   book: IBook;
   status: IStatus;
   playback: IBookPlayback;
@@ -87,7 +90,17 @@ interface IListenProps {
   onUndo: () => void;
 }
 
-function ListenView({ book, status, playback, controls, command, onChapters, onHistory, onUndo }: IListenProps) {
+function ListenView({
+  onReady,
+  book,
+  status,
+  playback,
+  controls,
+  command,
+  onChapters,
+  onHistory,
+  onUndo,
+}: IListenProps) {
   const { colors } = useTheme();
   const s = useStyles();
   const landscape = useLandscape();
@@ -107,6 +120,9 @@ function ListenView({ book, status, playback, controls, command, onChapters, onH
     (area.height - titlesHeight - 2 * COVER_PADDING - COVER_GAP) / 1.2,
   );
   const coverSize = titlesHeight && fittedCover >= 76 ? Math.floor(fittedCover) : 0;
+  useEffect(() => {
+    if (area.width && titlesHeight) onReady?.();
+  }, [area.width, titlesHeight, onReady]);
 
   const options = menu && (
     <>
@@ -204,12 +220,7 @@ function ListenView({ book, status, playback, controls, command, onChapters, onH
         )}
         <View style={[s.transport, landscape && s.transportLandscape]}>
           <SeekButton forward={false} size="regular" disabled={!playback.active} onSkip={controls.skip} />
-          <PlayButton
-            playing={playback.playing}
-            loading={playback.loading}
-            size={landscape ? 84 : 96}
-            onPress={controls.toggle}
-          />
+          <PlayButton canPause={playback.canPause} size={landscape ? 84 : 96} onPress={controls.toggle} />
           <SeekButton forward size="regular" disabled={!playback.active} onSkip={controls.skip} />
         </View>
         {!landscape && options}
@@ -332,12 +343,7 @@ function Dock({ book, playback, controls, onExpand }: IDockProps) {
         {/* Play sits at the right edge, where the mini player has it on other screens. */}
         <SeekButton forward={false} size="compact" disabled={!playback.active} onSkip={controls.skip} />
         <SeekButton forward size="compact" disabled={!playback.active} onSkip={controls.skip} />
-        <PlayButton
-          playing={playback.playing}
-          loading={playback.loading}
-          size={touch.button}
-          onPress={controls.toggle}
-        />
+        <PlayButton canPause={playback.canPause} size={touch.button} onPress={controls.toggle} />
       </View>
     </View>
   );

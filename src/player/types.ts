@@ -51,6 +51,8 @@ export interface IImport {
 
 export interface IStatus extends Partial<IPoint> {
   playing: boolean;
+  /** Pause is available as soon as a play request is accepted, even before the first sample. */
+  canPause: boolean;
   loading: boolean;
   speed: number;
   /** Decibels of volume boost above the system volume, 0 when off. */

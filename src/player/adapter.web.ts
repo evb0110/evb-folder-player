@@ -58,7 +58,10 @@ function currentPoint(): IPoint | undefined {
     trackTitle: track.title,
     trackIndex,
     position: loading ? intendedPosition : Math.round(audio.currentTime * 1000),
-    duration: Number.isFinite(audio.duration) ? Math.round(audio.duration * 1000) : track.duration,
+    duration: Number.isFinite(audio.duration)
+      ? Math.round(audio.duration * 1000)
+      : (data.positions[activeBook.id]?.trackId === track.id && data.positions[activeBook.id].duration) ||
+        track.duration,
     savedAt: Date.now(),
   };
 }
@@ -131,6 +134,8 @@ async function toggle() {
     const saved = data.current;
     const book = data.books.find(item => item.id === saved?.bookId);
     if (book && saved) load(book, saved.trackId, saved.position, true);
+  } else if (loading) {
+    pendingPlay = !pendingPlay;
   } else if (audio.paused) {
     await play();
   } else {
@@ -168,6 +173,7 @@ async function runCommand(command: TCommand) {
     case 'toggle':
       return toggle();
     case 'pause':
+      pendingPlay = false;
       return audio.pause();
     case 'seek':
     case 'skip': {
@@ -256,6 +262,7 @@ export const player: IPlayerAdapter = {
     return {
       ...currentPoint(),
       playing: !audio.paused && !audio.ended,
+      canPause: loading ? pendingPlay : !audio.paused && !audio.ended,
       loading,
       speed: data.speed,
       boost: data.boost ?? 0,
@@ -312,7 +319,7 @@ export const player: IPlayerAdapter = {
 // Headset next/previous are ignored on purpose; only natural chapter completion advances.
 if ('mediaSession' in navigator) {
   navigator.mediaSession.setActionHandler('play', () => void play());
-  navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+  navigator.mediaSession.setActionHandler('pause', () => void runCommand({ action: 'pause' }));
   navigator.mediaSession.setActionHandler('nexttrack', () => {});
   navigator.mediaSession.setActionHandler('previoustrack', () => {});
   navigator.mediaSession.setActionHandler('seekbackward', () => void runCommand({ action: 'skip', delta: -SKIP_MS }));

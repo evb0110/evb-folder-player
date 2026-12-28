@@ -217,9 +217,12 @@
             <span class="step-number" aria-hidden="true">03</span>
             <h3>Keep up to date</h3>
             <p>
-              Open <strong>Library → Settings → App updates</strong> to check GitHub. Choose Download, then Install
-              update and confirm in Android. Automatic checks are off by default. Direct updates bypass F-Droid’s
-              checks. You can keep using F-Droid instead.
+              Open <strong>Library → Settings → App updates</strong> to check GitHub. Pause playback, tap Update now and
+              confirm in Android. On older versions, tap Download and then Install update.
+            </p>
+            <p>
+              Turn on Check automatically for update suggestions in the player. It’s off by default. Direct updates
+              bypass F-Droid’s checks. You can keep using F-Droid instead.
             </p>
             <p>Clearing app storage or uninstalling removes saved progress, leaving your audio files untouched.</p>
           </li>

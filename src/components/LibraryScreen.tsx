@@ -8,7 +8,7 @@ import { Action, IconButton, Segmented } from './Controls';
 import { BookCover } from './BookCover';
 import { Icon } from './Icon';
 import { Header } from './Header';
-import { AppSettings } from './AppSettings';
+import { SettingsButton } from './AppSettings';
 import { ThemePicker } from './ThemePicker';
 
 type TMode = 'books' | 'folders';
@@ -19,6 +19,7 @@ const modes = [
 ] as const;
 
 interface IProps {
+  onReady: () => void;
   books: IBook[];
   /** Paths removed from the list; see `isHidden`. */
   hidden: string[];
@@ -33,6 +34,7 @@ interface IProps {
 }
 
 export function LibraryScreen({
+  onReady,
   books,
   hidden,
   status,
@@ -62,14 +64,14 @@ export function LibraryScreen({
   const togglePanel = (next: 'add' | 'theme') => setPanel(current => (current === next ? null : next));
 
   return (
-    <View style={s.screen}>
+    <View style={s.screen} onLayout={onReady}>
       <Header
         title="Library"
         right={
           <>
             <IconButton name="history" label="History" onPress={onHistory} />
             {Platform.OS === 'android' ? (
-              <AppSettings scanning={busy} onOpen={() => setPanel(null)} />
+              <SettingsButton onOpen={() => setPanel(null)} />
             ) : (
               <IconButton name="theme" label="Theme" active={panel === 'theme'} onPress={() => togglePanel('theme')} />
             )}
@@ -253,7 +255,7 @@ interface IBookRowProps {
   onHide?: IProps['onHide'];
 }
 
-const idle: IStatus = { playing: false, loading: false, speed: 1, boost: 0, canUndo: false };
+const idle: IStatus = { playing: false, canPause: false, loading: false, speed: 1, boost: 0, canUndo: false };
 
 const BookRow = memo(function BookRow({ book, status, onBook, onHide }: IBookRowProps) {
   const { colors } = useTheme();

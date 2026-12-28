@@ -1,6 +1,6 @@
 # EVB Folder Player privacy policy
 
-Date: 19 December 2026
+Date: 28 December 2026
 
 EVB Folder Player is an offline Android audiobook player. Listening, browsing, scanning and importing work without an internet connection. There are no accounts, ads, analytics or tracking.
 
@@ -10,14 +10,14 @@ When you open or share a ZIP archive with the app, it unpacks the archive into a
 
 ## Optional updates
 
-Automatic checks are off by default. When you check for updates, enable checks at startup or confirm an installation, the app contacts GitHub over HTTPS for public release information. When you tap Download, it requests the APK for the installed architecture from GitHub and its release file servers. GitHub receives ordinary connection details including your IP address, the requested release path and the network client’s user agent. See [GitHub’s privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). The app sends no library, listening history, account information or device identifier.
+Automatic checks are off by default. If you enable them, the app checks when you turn them on, when it starts and when you return after a day. Checking manually or confirming an installation also contacts GitHub over HTTPS for public release information. Only tapping **Update now** or **Download** requests an APK for the installed architecture from GitHub and its release file servers. GitHub receives ordinary connection details including your IP address, the requested release path and the network client’s user agent. See [GitHub’s privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). The app sends no library, listening history, account information or device identifier.
 
 The download stays in the app’s private cache. The app verifies the release digest, package identity, version and signer before passing the APK to Android for your approval. This direct update path bypasses F-Droid’s checks. You can continue using F-Droid and leave in-app updates off.
 
 ## Android permissions
 
 - `INTERNET` is for optional update checks and downloads.
-- `REQUEST_INSTALL_PACKAGES` lets the app open the system installer for its own verified APK when you tap Install update.
+- `REQUEST_INSTALL_PACKAGES` lets the app open the system installer for its own verified APK when you tap **Update now** or **Install update**.
 - `POST_NOTIFICATIONS` lets Android show download progress and results. You can decline and follow progress in Settings.
 - `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MEDIA_PLAYBACK` keep playback running in the background with a media notification.
 - `FOREGROUND_SERVICE_DATA_SYNC` keeps archive imports and update downloads running after you leave the app.

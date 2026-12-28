@@ -34,7 +34,7 @@ export function MiniPlayer({ book, status, onOpen, onToggle }: IProps) {
             </Text>
           </View>
         </Pressable>
-        <PlayButton playing={status.playing} loading={status.loading} size={touch.button} onPress={onToggle} />
+        <PlayButton canPause={status.canPause} size={touch.button} onPress={onToggle} />
       </View>
     </View>
   );

@@ -24,6 +24,7 @@ class FolderAudioModule : Module() {
     AsyncFunction("appUpdate") { action: String, expected: String ->
       AppUpdates.action(context.applicationContext, appContext.currentActivity, action, expected)
     }.runOnQueue(Queues.MAIN)
+    OnActivityEntersBackground { AppUpdates.leaveSettings() }
     AsyncFunction("getTheme") { store.read("theme", "system") }
     AsyncFunction("setTheme") { value: String ->
       require(value in listOf("system", "light", "dark")) { "Unknown theme" }
@@ -41,14 +42,13 @@ class FolderAudioModule : Module() {
     AsyncFunction("getLibrary") { store.books().toString() }
     AsyncFunction("getHistory") { store.history().toString() }
     AsyncFunction("getStatus") {
-      (PlaybackService.instance?.status() ?: store.current().put("playing", false).put("loading", false)
+      (PlaybackService.instance?.status() ?: store.current().put("playing", false).put("canPause", false).put("loading", false)
         .put("speed", store.read("speed", "1.0").toDouble()).put("boost", store.read("boost", "0").toIntOrNull() ?: 0)
         .put("canUndo", store.undoPoint() != null))
         .put("import", ImportService.snapshot()).toString()
     }.runOnQueue(Queues.MAIN)
-    AsyncFunction("command") { action: String, data: String ->
-      PlaybackService.dispatch(context, action, JSONObject(data))
-      Unit
+    AsyncFunction("command") { action: String, data: String, promise: Promise ->
+      PlaybackService.dispatch(context, action, JSONObject(data)) { promise.resolve(null) }
     }.runOnQueue(Queues.MAIN)
     AsyncFunction("pickFolder") { promise: Promise ->
       if (pendingPicker != null) { promise.reject("PICKER_OPEN", "A folder picker is already open", null) }

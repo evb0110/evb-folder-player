@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useLandscape } from '../frame';
@@ -20,6 +20,7 @@ function KeepAwake() {
 }
 
 interface IProps {
+  onReady: () => void;
   book: IBook;
   status: IStatus;
   keepAwake: boolean;
@@ -31,7 +32,7 @@ interface IProps {
 }
 
 /** Driving layout: one huge play/pause target and two large jump buttons at the bottom edge. */
-export function CarMode({ book, status, keepAwake, onKeepAwake, onMode, onExit, onUndo, command }: IProps) {
+export function CarMode({ onReady, book, status, keepAwake, onKeepAwake, onMode, onExit, onUndo, command }: IProps) {
   const s = useStyles();
   const { colors } = useTheme();
   const landscape = useLandscape();
@@ -47,6 +48,9 @@ export function CarMode({ book, status, keepAwake, onKeepAwake, onMode, onExit, 
   const room = landscape ? Math.min(area.height, area.width - 2 * SEEK_WIDTH) : Math.min(area.width, area.height);
   const playSize = Math.round(Math.max(88, Math.min(360, room - 12)));
   const measure = (event: LayoutChangeEvent) => setArea(event.nativeEvent.layout);
+  useEffect(() => {
+    if (area.width) onReady();
+  }, [area.width, onReady]);
 
   return (
     <View style={s.screen}>
@@ -96,7 +100,7 @@ export function CarMode({ book, status, keepAwake, onKeepAwake, onMode, onExit, 
           {area.width ? (
             <>
               {landscape ? <SeekButton forward={false} size="car" disabled={!playback.active} onSkip={skip} /> : null}
-              <PlayButton playing={playback.playing} loading={playback.loading} size={playSize} onPress={toggle} />
+              <PlayButton canPause={playback.canPause} size={playSize} onPress={toggle} />
               {landscape ? <SeekButton forward size="car" disabled={!playback.active} onSkip={skip} /> : null}
             </>
           ) : null}

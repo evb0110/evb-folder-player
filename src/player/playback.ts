@@ -10,7 +10,7 @@ export interface IBookPlayback {
   /** The book is loaded in the player, not only saved. */
   active: boolean;
   playing: boolean;
-  loading: boolean;
+  canPause: boolean;
   trackIndex: number;
   track: ITrack | undefined;
   position: number;
@@ -31,7 +31,7 @@ export function bookPlayback(book: IBook, status: IStatus): IBookPlayback {
   return {
     active,
     playing: active && status.playing,
-    loading: active && status.loading,
+    canPause: active && status.canPause,
     trackIndex,
     track,
     position: savedIndex >= 0 ? (saved?.position ?? 0) : 0,

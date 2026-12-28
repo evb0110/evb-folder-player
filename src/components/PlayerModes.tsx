@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { IconButton, Segmented } from './Controls';
 import { HEADER_HEIGHT } from './Header';
+import { PlayerUpdate } from './AppSettings';
 
 export type TPlayerTab = 'listen' | 'chapters';
 export type TPlayerMode = TPlayerTab | 'car';
@@ -23,6 +24,7 @@ export function PlayerModes({ mode, onMode, onBack }: IProps) {
     <View style={styles.bar}>
       <IconButton name="back" label={mode === 'car' ? 'Exit car mode' : 'Library'} onPress={onBack} />
       <Segmented options={modes} value={mode} onChange={onMode} fill style={styles.modes} />
+      <PlayerUpdate />
     </View>
   );
 }
