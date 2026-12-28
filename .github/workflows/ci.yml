@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      signed_asset_id:
+        description: 'Optional signed arm64 release asset ID for F-Droid Binaries verification'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: bash -n scripts/build-release-android.sh
+
+  # Only a manual run builds release candidates. Signing and publication stay on the Mac.
+  android:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        target: ${{ fromJSON(inputs.signed_asset_id && '["verify"]' || '["arm64-v8a", "armeabi-v7a", "repeat-arm64-v8a"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read the signed reference from this repository
+        if: matrix.target == 'verify'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET_ID: ${{ inputs.signed_asset_id }}
+        run: |
+          [[ "$ASSET_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID" \
+            -H 'Accept: application/octet-stream' > "$RUNNER_TEMP/upstream.apk"
+          echo "FOLDER_PLAYER_UPSTREAM_APK=$RUNNER_TEMP/upstream.apk" >> "$GITHUB_ENV"
+      - name: Build and scan in a fresh pinned F-Droid container
+        env:
+          FOLDER_PLAYER_ABIS: ${{ matrix.target == 'armeabi-v7a' && 'armeabi-v7a' || 'arm64-v8a' }}
+        run: bash scripts/build-release-android.sh --runner "$GITHUB_SHA" "$RUNNER_TEMP/result"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.target }}
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/result/unsigned.apk
+            ${{ runner.temp }}/result/commit.txt
+            ${{ runner.temp }}/result/SHA256SUMS
+            ${{ runner.temp }}/result/verified-upstream.sha256
+            ${{ runner.temp }}/result/normalized-recipe.yml
+            ${{ runner.temp }}/result/aapt2.txt
+            ${{ runner.temp }}/result/fdroid-build.log
+            ${{ runner.temp }}/result/scanner-apk.log
+            ${{ runner.temp }}/result/lint.log
+
+  compare:
+    needs: android
+    if: inputs.signed_asset_id == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Check source, checksums and repeatability
+        run: |
+          for job in arm64-v8a armeabi-v7a repeat-arm64-v8a; do
+            test "$(cat "$job/commit.txt")" = "$GITHUB_SHA"
+            (cd "$job" && sha256sum -c SHA256SUMS)
+          done
+          cmp arm64-v8a/unsigned.apk repeat-arm64-v8a/unsigned.apk

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # F-Droid's Linux build, followed by a separate Mac signing step. No keys leave the Mac.
-# Usage: scripts/build-release-android.sh [--release] [commit-or-tag] [output-directory]
+# Usage: scripts/build-release-android.sh [--release|--runner] [commit-or-tag] [output-directory]
 # --release composes parallel clean builds, repeat comparison, signing and Binaries.
+# --runner executes one F-Droid job on the current Linux Docker runner, without signing.
 # FOLDER_PLAYER_BUILD_CONCURRENCY caps independent builds (default 2).
 # FOLDER_PLAYER_ABIS=arm64-v8a builds only arm64. FOLDER_PLAYER_UPSTREAM_APK verifies
 # a signed arm64 APK through Binaries using a container-local HTTPS server.
@@ -9,7 +10,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 started=$(date +%s)
 release=false
-if [[ "${1:-}" == --release ]]; then release=true; shift; fi
+runner=false
+case "${1:-}" in
+  --release) release=true; shift ;;
+  --runner) runner=true; shift ;;
+esac
 ref="${1:-HEAD}"
 concurrency="${FOLDER_PLAYER_BUILD_CONCURRENCY:-2}"
 [[ "$concurrency" =~ ^[1-9][0-9]*$ ]] || { echo 'Concurrency must be a positive integer' >&2; exit 1; }
@@ -44,7 +49,9 @@ scratch="$(mktemp -d "$TMPDIR/fdroid-release.XXXXXX")"
 # Reuse one task-owned connection for the many consecutive evidence transfers.
 transport=(-o ControlMaster=auto -o "ControlPath=$scratch/ssh" -o ControlPersist=60)
 remote=''
+container=''
 cleanup() {
+  if [[ -n "$container" ]]; then docker rm -f "$container" >/dev/null || true; fi
   if [[ -n "$remote" ]]; then
     # On interruption, stop the remote supervisor so its trap stops task containers.
     ssh "${transport[@]}" "$host" "if test -f '$remote/supervisor.pid'; then kill -TERM \$(cat '$remote/supervisor.pid') 2>/dev/null || true; fi" || true
@@ -60,19 +67,13 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-fleet-host check "$host" </dev/null
-remote="$(ssh "${transport[@]}" "$host" 'mkdir -p ~/.devkit/folder-player-release; mktemp -d ~/.devkit/folder-player-release/run.XXXXXX')"
-# Cleanup removes this directory, so it must be a run directory under a home folder.
-[[ "$remote" =~ ^/home/[a-z_][a-z0-9_-]*/\.devkit/folder-player-release/run\.[a-zA-Z0-9]+$ ]]
 git bundle create "$scratch/source.bundle" HEAD
 git show "$commit:docs/fdroid/com.evb.folderplayer.yml" > "$scratch/recipe.yml"
 git show "$commit:app.json" > "$scratch/app.json"
 version="$(node -p "require('$scratch/app.json').expo.version")"
 code="$(node -p "require('$scratch/app.json').expo.android.versionCode")"
-scp "${transport[@]}" "$scratch/source.bundle" "$scratch/recipe.yml" "$host:$remote/" >/dev/null
-if [[ -n "${FOLDER_PLAYER_UPSTREAM_APK:-}" ]]; then
-  [[ "$abis" == arm64-v8a ]] || { echo 'Binaries verification requires arm64-v8a only' >&2; exit 1; }
-  scp "${transport[@]}" "$FOLDER_PLAYER_UPSTREAM_APK" "$host:$remote/upstream.apk" >/dev/null
+if [[ -n "${FOLDER_PLAYER_UPSTREAM_APK:-}" && "$abis" != arm64-v8a ]]; then
+  echo 'Binaries verification requires arm64-v8a only' >&2; exit 1
 fi
 cat > "$scratch/container.sh" <<'CONTAINER'
 #!/bin/bash
@@ -218,6 +219,39 @@ if [[ -f /task/upstream.apk ]]; then
   cp "/task/fdroiddata/tmp/binaries/com.evb.folderplayer_$RELEASE_CODE.binary.apk" /task/evidence/verified-upstream.apk
 fi
 CONTAINER
+# A hosted runner already has Docker. Use the very same build and scanner,
+# passing only the committed source, recipe and optional signed reference.
+if $runner; then
+  [[ ${#jobs[@]} == 1 && "$commit" == "$(git rev-parse HEAD)" ]] || {
+    echo '--runner requires one ABI and the checked-out commit' >&2; exit 1
+  }
+  if [[ -n "${FOLDER_PLAYER_UPSTREAM_APK:-}" ]]; then
+    cp "$FOLDER_PLAYER_UPSTREAM_APK" "$scratch/upstream.apk"
+  fi
+  docker pull "$image"
+  container="$(docker create -e RELEASE_ABI="${jobs[0]}" -e RELEASE_COMMIT="$commit" -e RELEASE_CODE="$code" \
+    "$image" bash /task/container.sh)"
+  docker cp "$scratch/." "$container:/task"
+  docker start -a "$container" 2>&1 | tee "$out/build.log"
+  test "$(docker inspect --format '{{.State.ExitCode}}' "$container")" = 0
+  docker cp "$container:/task/evidence/." "$out/"
+  test -s "$out/unsigned.apk"
+  printf '%s\n' "$commit" > "$out/commit.txt"
+  (cd "$out" && sha256sum unsigned.apk > SHA256SUMS)
+  if [[ -n "${FOLDER_PLAYER_UPSTREAM_APK:-}" ]]; then
+    cmp "$FOLDER_PLAYER_UPSTREAM_APK" "$out/verified-upstream.apk"
+    (cd "$out" && sha256sum verified-upstream.apk > verified-upstream.sha256)
+  fi
+  exit 0
+fi
+fleet-host check "$host" </dev/null
+remote="$(ssh "${transport[@]}" "$host" 'mkdir -p ~/.devkit/folder-player-release; mktemp -d ~/.devkit/folder-player-release/run.XXXXXX')"
+# Cleanup removes this directory, so it must be a run directory under a home folder.
+[[ "$remote" =~ ^/home/[a-z_][a-z0-9_-]*/\.devkit/folder-player-release/run\.[a-zA-Z0-9]+$ ]]
+scp "${transport[@]}" "$scratch/source.bundle" "$scratch/recipe.yml" "$host:$remote/" >/dev/null
+if [[ -n "${FOLDER_PLAYER_UPSTREAM_APK:-}" ]]; then
+  scp "${transport[@]}" "$FOLDER_PLAYER_UPSTREAM_APK" "$host:$remote/upstream.apk" >/dev/null
+fi
 # One supervisor owns all workers, their containers and resource sampling.
 cat > "$scratch/supervisor.sh" <<'REMOTE'
 #!/bin/bash
